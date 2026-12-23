@@ -3,17 +3,17 @@
 - **Project:** Retort
 - **Event:** Build Break
 - **What it does:** Turns production model calls and human corrections into versioned training sets, then blocks a small open-weight model from replacing the rented one until it clears every quality gate.
-- **Live app:** not deployed
+- **Live app:** https://hidden-otter-205.convex.site
 - **Repo:** private
-- **Frontend:** not deployed
+- **Frontend:** Convex static hosting
 - **Convex deployment:** https://hidden-otter-205.convex.cloud
-- **Components:** @convex-dev/rate-limiter
+- **Components:** @convex-dev/rate-limiter, @convex-dev/static-hosting
 - **Partner stack:** convex, sentry, workos
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, internal functions, HTTP actions, realtime queries, paginated queries
-- **Auth:** WorkOS AuthKit, verified by Convex
+- **Auth:** WorkOS, verified by Convex; off on the live site, which shows the sample workspace
 - **AI models:** Qwen/Qwen3-0.6B, fine-tuned with LoRA by `trainer/`
 - **Started:** 2026-12-23T07:34:27Z
-- **Last updated:** 2026-12-23T12:59:15Z
+- **Last updated:** 2026-12-23T13:30:00Z
 
 ## Partner evidence
 
@@ -86,6 +86,9 @@ What that does not show: with 100 questions the true score is likely between 83%
 and 94%, three of them closely reword a training question, and the comparison is
 with the same small model before training, not with a large rented one.
 
-### 2026-12-23 - working tree
-Deployed the backend to a production Convex deployment with the invented sample
-workspace. The website is not online yet, and sign-in is off there (`convex/`).
+### 2026-12-23 - 5d5002e
+Put Retort online. Convex serves the website and the API from one address: the
+pages are built as static files, and a catch-all HTTP route finds them
+(`convex/http.ts`, `convex/convex.config.ts`, `scripts/site.mjs`). The live site
+opens the invented sample workspace. Sign-in is off there because it needs a
+server, and the real training run is not shown there: it ran on a local backend.
