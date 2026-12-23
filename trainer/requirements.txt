@@ -1,0 +1,7 @@
+# On Windows, install a CUDA build of torch first: https://pytorch.org/get-started/locally/
+torch
+transformers
+peft
+trl
+datasets
+accelerate

@@ -1,0 +1,74 @@
+# Retort: scope
+
+**Retort turns production traces and human corrections into training sets, then checks a small open-weight model against the rented one before it takes traffic.**
+
+A retort is the glass vessel used in distillation. It is also a sharp reply. In the interface, clouds are the AI you rent and the lake is the AI you own.
+
+## Who it is for
+
+A team in a regulated business (insurance, banking, health) that:
+
+- pays a frontier API for a narrow, repeated task,
+- already has people correcting the answers, and
+- has to explain to an auditor why a model gave an answer.
+
+## The loop
+
+| Stage | What happens | Who acts |
+|---|---|---|
+| Capture | The app posts each model call. Errors and customer overrides attach by id. | Your app, Sentry |
+| Redact | Structured identifiers are removed before the write. | Retort |
+| Correct | A person accepts, fixes or discards the answer. | Reviewer |
+| Teach | Reviewed traces freeze into a versioned SFT or DPO dataset. | Reviewer |
+| Train | A trainer on the company's own GPU learns from the dataset. | Trainer, admin |
+| Prove | The trainer reports scores on questions it never saw. A run below any gate cannot be promoted. | Trainer, admin |
+
+## What is built
+
+- Trace ingest with hashed API keys, Zod contracts, idempotent ids and redaction of emails, phone numbers, cards and SSNs
+- Override and evaluation endpoints, and a signed Sentry webhook
+- Review queue with keyboard control
+- Immutable datasets with SHA-256 fingerprints, exported as SFT or DPO JSONL
+- Planned runs, gates enforced on the server, promote and retire
+- Append-only audit log, three roles, and tenant isolation covered by tests
+- Sign-in with WorkOS: a new person names a workspace and becomes its admin. Used with a live WorkOS staging account
+- Source check: a model's answers cannot train anything until an admin clears it
+- Training from the Runs page, on any NVIDIA GPU that runs `trainer/`. The whole path is tested with a stand-in for the model; no real model has been trained yet
+- Rate limits per workspace, and separate keys for apps and trainers
+- Landing page with original dithered artwork, design system, animated logo, light and dark themes
+
+## What is not built
+
+| Gap | Why it matters | Needs |
+|---|---|---|
+| Inviting teammates from Retort | Today an admin invites people in the WorkOS dashboard. | A small invite form |
+| Retraining by itself | Someone has to press Train. | A trigger on new corrections |
+| Hosted models | You serve the finished weights yourself. | Rented GPUs. Optional, for later |
+| Routing live traffic | Promoting records the approved model. Your app still decides which one it calls. | A gateway endpoint |
+| Names and addresses in free text | Pattern matching does not catch them. | A model-based redaction pass |
+
+## Partners: the brief against what they offer
+
+Checked against each partner's own docs on 2026-12-23.
+
+| Partner | The brief said | What the docs say | Plan |
+|---|---|---|---|
+| Convex | Store traces | Fits | Built |
+| Sentry | Capture failures | Fits | Webhook built; SDK in the app next |
+| WorkOS | Tenant isolation, roles, audit logs | Fits | Sign-in, organizations and roles built. The audit log stays in Convex, in the same transaction as the change |
+| Hedra | SFT, RL and self-improvement pipelines | Hedra Training is a research preview with access on request. The chat API and GPU sandboxes are documented for use with an API key. | Train in a GPU sandbox, and use the chat API as the rented model |
+| Entire | Sovereign or on-prem deployment | Entire is a Git host that records the agent sessions behind commits. It does not deploy models. | Use it for build provenance, or drop it |
+
+Daytona (customer-written graders) and AssemblyAI (phone calls as traces) joined the plan later. `ARCHITECTURE.md` section 9 lists every partner considered and why some were left out.
+
+Hedra does describe sovereign deployment, through its sales team.
+
+## Order of work
+
+1. One real run on a GPU
+2. Deploy Convex and the site
+3. Retraining on new corrections, and rollback
+4. Daytona graders
+5. A gateway endpoint that sends each request to the approved model
+6. Hosted models
+7. AssemblyAI call intake

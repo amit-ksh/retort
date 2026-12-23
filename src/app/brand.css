@@ -1,0 +1,64 @@
+/* Retort brand layer. The app (src/app/globals.css) and the standalone HTML
+   documents both load this file, so there is one definition of every token. */
+
+:root {
+  color-scheme: light;
+  --paper: #f1f4f2;
+  --surface: #ffffff;
+  --sunken: #e8edea;
+  --ink: #071a1f;
+  --ink-2: #3d5157;
+  --ink-3: #5b6e73;
+  --line: #dde4e1;
+  --line-strong: #a9b8b5;
+
+  /* Ember is the cloud: rented. Jade is the lake: owned. */
+  --rented: #f2541b;
+  --rented-ink: #a2330a;
+  --rented-wash: #ffe9dc;
+  --owned: #0e8f73;
+  --owned-ink: #06614e;
+  --owned-wash: #d8f3e9;
+
+  --critical: #b0123f;
+  --critical-wash: #fde5eb;
+
+  /* The same in both themes: artwork, solid tiles, sidebar. */
+  --deep: #071a1f;
+  --deep-2: #0c2b31;
+  --ember: #f2541b;
+  --jade-deep: #06614e;
+  --mint: #3ccb9f;
+
+  --font-display: "Funnel Display", "Trebuchet MS", sans-serif;
+  --font-sans: "Funnel Sans", "Segoe UI", Arial, sans-serif;
+  --font-mono: "Martian Mono", ui-monospace, Consolas, monospace;
+
+  --ease-rise: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="dark"],
+.scope-dark {
+  color-scheme: dark;
+  --paper: #071a1f;
+  --surface: #0c2329;
+  --sunken: #051417;
+  --ink: #eaf2ef;
+  --ink-2: #a8bcba;
+  --ink-3: #86a09e;
+  --line: #1b3a40;
+  --line-strong: #3b6066;
+  --rented: #ee6430;
+  --rented-ink: #ffb08a;
+  --rented-wash: #3a1b0d;
+  --owned: #1f9e80;
+  --owned-ink: #8fe3c9;
+  --owned-wash: #0b3a31;
+  --critical: #ff8fa8;
+  --critical-wash: #3f1220;
+}
+
+/* Artwork is drawn at true pixel size and scaled up without smoothing. */
+.pixels {
+  image-rendering: pixelated;
+}

@@ -1,0 +1,202 @@
+import { httpRouter } from "convex/server";
+import type { z } from "zod";
+import { internal } from "./_generated/api";
+import { httpAction } from "./_generated/server";
+import {
+  claimBody,
+  evaluationBody,
+  examplesBody,
+  failBody,
+  finishBody,
+  overrideBody,
+  progressBody,
+  sentryEventBody,
+  traceBody,
+} from "./lib/contracts";
+import { sha256, verifyHmac } from "./lib/crypto";
+
+const http = httpRouter();
+const MAX_BYTES = 128 * 1024;
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+
+async function read<S extends z.ZodType>(
+  req: Request,
+  schema: S,
+): Promise<{ hash: string; body: z.infer<S> } | Response> {
+  const token = /^Bearer (rt_[0-9a-f]{48})$/.exec(req.headers.get("Authorization") ?? "")?.[1];
+  if (!token) return json(401, { error: "Send your Retort key as a Bearer token." });
+  const raw = await req.text();
+  if (raw.length > MAX_BYTES) return json(413, { error: "Body is over 128 KB." });
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return json(400, { error: "Body is not valid JSON." });
+  }
+  const result = schema.safeParse(parsed);
+  if (!result.success) {
+    return json(400, {
+      error: "Body does not match the contract.",
+      issues: result.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+    });
+  }
+  return { hash: await sha256(token), body: result.data };
+}
+
+// Requests that land together update the same counters, and Convex gives up on
+// one after a few conflicts. Every write here is safe to repeat, so try again,
+// spread out, before asking the sender to.
+async function settle<T>(write: () => Promise<T>): Promise<T | "busy"> {
+  for (let wait = 100; wait <= 3_200; wait *= 2) {
+    try {
+      return await write();
+    } catch (error) {
+      if (!String(error).includes("changed while this mutation was being run")) throw error;
+      await new Promise((done) => setTimeout(done, wait * (0.5 + Math.random())));
+    }
+  }
+  return "busy";
+}
+
+const RESULT = {
+  ok: () => json(200, { ok: true }),
+  created: () => json(201, { status: "created" }),
+  duplicate: () => json(200, { status: "duplicate" }),
+  empty: () => new Response(null, { status: 204 }),
+  unauthorized: () => json(401, { error: "This key is unknown or revoked." }),
+  forbidden: () => json(403, { error: "Wrong kind of key. Apps and trainers each need their own." }),
+  limited: () => json(429, { error: "Too many requests. Wait a minute." }),
+  busy: () => json(503, { error: "Busy. Send this again in a moment." }),
+  stopped: () => json(410, { error: "This run was cancelled or given to another trainer." }),
+  missing: () => json(404, { error: "Nothing in this workspace has that id." }),
+  locked: () => json(409, { error: "This record is already part of a dataset or release." }),
+};
+
+http.route({
+  path: "/v1/traces",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const input = await read(req, traceBody);
+    if (input instanceof Response) return input;
+    return RESULT[
+      await settle(() => ctx.runMutation(internal.ingest.recordTrace, { keyHash: input.hash, trace: input.body }))
+    ]();
+  }),
+});
+
+http.route({
+  path: "/v1/overrides",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const input = await read(req, overrideBody);
+    if (input instanceof Response) return input;
+    return RESULT[
+      await settle(() => ctx.runMutation(internal.ingest.recordOverride, { keyHash: input.hash, ...input.body }))
+    ]();
+  }),
+});
+
+http.route({
+  path: "/v1/evaluations",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const input = await read(req, evaluationBody);
+    if (input instanceof Response) return input;
+    return RESULT[
+      await settle(() => ctx.runMutation(internal.ingest.recordEvaluation, { keyHash: input.hash, ...input.body }))
+    ]();
+  }),
+});
+
+// The trainer asks for work, reads its examples, reports in and finishes.
+http.route({
+  path: "/v1/jobs/claim",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const input = await read(req, claimBody);
+    if (input instanceof Response) return input;
+    const job = await settle(() => ctx.runMutation(internal.jobs.claim, { keyHash: input.hash }));
+    return typeof job === "string" ? RESULT[job]() : json(200, job);
+  }),
+});
+
+http.route({
+  path: "/v1/jobs/examples",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const input = await read(req, examplesBody);
+    if (input instanceof Response) return input;
+    const page = await ctx.runQuery(internal.jobs.examples, { keyHash: input.hash, ...input.body });
+    return typeof page === "string" ? RESULT[page]() : json(200, page);
+  }),
+});
+
+http.route({
+  path: "/v1/jobs/progress",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const input = await read(req, progressBody);
+    if (input instanceof Response) return input;
+    return RESULT[await settle(() => ctx.runMutation(internal.jobs.progress, { keyHash: input.hash, ...input.body }))]();
+  }),
+});
+
+http.route({
+  path: "/v1/jobs/finish",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const input = await read(req, finishBody);
+    if (input instanceof Response) return input;
+    return RESULT[await settle(() => ctx.runMutation(internal.jobs.finish, { keyHash: input.hash, ...input.body }))]();
+  }),
+});
+
+http.route({
+  path: "/v1/jobs/fail",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const input = await read(req, failBody);
+    if (input instanceof Response) return input;
+    return RESULT[await settle(() => ctx.runMutation(internal.jobs.fail, { keyHash: input.hash, ...input.body }))]();
+  }),
+});
+
+// Sentry signs the raw body with the integration's client secret. The workspace
+// comes from deployment config, never from the payload.
+http.route({
+  path: "/webhooks/sentry",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const secret = process.env.SENTRY_CLIENT_SECRET;
+    const workspaceSlug = process.env.SENTRY_WORKSPACE_SLUG;
+    if (!secret || !workspaceSlug) return json(503, { error: "Sentry is not configured." });
+    const raw = await req.text();
+    if (!(await verifyHmac(secret, raw, req.headers.get("sentry-hook-signature") ?? ""))) {
+      return json(401, { error: "Bad signature." });
+    }
+    let payload: unknown;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return json(400, { error: "Body is not valid JSON." });
+    }
+    const event = sentryEventBody.safeParse(payload);
+    if (!event.success) return json(202, { matched: false });
+    const { title, tags } = event.data.data.event;
+    const externalId = tags.find(([key]) => key === "retort.trace_id")?.[1];
+    if (!externalId) return json(202, { matched: false });
+    const matched = await ctx.runMutation(internal.ingest.recordSentryError, {
+      workspaceSlug,
+      externalId,
+      title,
+    });
+    return json(202, { matched });
+  }),
+});
+
+export default http;

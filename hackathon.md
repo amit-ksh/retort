@@ -1,0 +1,76 @@
+# Hackathon log
+
+- **Project:** Retort
+- **Event:** Build Break
+- **What it does:** Turns production model calls and human corrections into versioned training sets, then blocks a small open-weight model from replacing the rented one until it clears every quality gate.
+- **Live app:** not deployed
+- **Repo:** none
+- **Frontend:** not deployed
+- **Convex deployment:** not deployed
+- **Components:** @convex-dev/rate-limiter
+- **Partner stack:** convex, sentry, workos
+- **Convex features:** schema, tables, indexes, queries, mutations, actions, internal functions, HTTP actions, realtime queries, paginated queries
+- **Auth:** WorkOS AuthKit, verified by Convex
+- **AI models:** none
+- **Started:** 2026-12-23T07:34:27Z
+- **Last updated:** 2026-12-23T10:34:27Z
+
+## Partner evidence
+
+- **Convex:** schema, live queries, mutations, an action that mints API keys, and the HTTP ingest API (`convex/schema.ts`, `convex/http.ts`, `convex/ingest.ts`, `convex/traces.ts`, `convex/datasets.ts`, `convex/runs.ts`, `convex/jobs.ts`)
+- **Sentry:** signed issue-alert webhook that attaches an error to the trace that caused it; off until `SENTRY_CLIENT_SECRET` is set, and tested only with a locally signed payload (`convex/http.ts`, `convex/ingest.ts`, `convex/lib/contracts.ts`)
+- **WorkOS:** AuthKit sign-in, organizations as workspaces, and roles read from the access token; used with a live WorkOS staging account (`src/proxy.ts`, `convex/auth.config.ts`, `convex/account.ts`, `convex/lib/workos.ts`)
+
+## Log
+
+### 2026-12-23
+Started Retort. Built the full loop on a local Convex backend: an HTTP API takes
+model calls, removes emails, phone numbers, card numbers and SSNs before
+storage, and queues them for review. Reviewed traces freeze into versioned
+datasets that export as SFT or DPO JSONL (`convex/ingest.ts`,
+`convex/datasets.ts`).
+
+Training runs report scores back over HTTP, and the server refuses to promote a
+run below any gate. Workspace isolation, three roles and an append-only audit
+log sit under every function, with 11 backend tests (`convex/runs.ts`,
+`convex/lib/access.ts`, `convex/retort.test.ts`).
+
+Designed the landing page and six workspace screens in Next.js, then rebuilt
+them twice the same day around one picture: ember clouds are rented, a jade
+lake is owned. The five source paintings were generated with an image model in
+Figma. A script dithers them to 14 colors, and a WebGL shader animates four of
+them. The dashboard waterline is the real owned share, and each dataset is a
+bottle whose landscape is drawn from its hash (`scripts/dither.py`,
+`src/components/brand/scene.tsx`, `src/components/brand/landscape.tsx`).
+
+Replaced the first logo with the name standing in rippling water
+(`scripts/logo.py`, `src/components/brand/logo.tsx`).
+
+Wrote a system architecture that marks every part as built or planned, and a
+map that steps through four stories. Hedra, Daytona and AssemblyAI are planned
+there and not used in code yet (`docs/ARCHITECTURE.md`,
+`src/components/docs/system-map.tsx`).
+
+Added sign-in with WorkOS. A new person names a workspace and becomes its admin,
+and Convex takes the workspace and role from the signed token. Names in the audit
+log come from WorkOS, never from the browser (`convex/account.ts`,
+`src/components/app/account.tsx`). Drew an icon to go with the logo: an R
+standing on the lake, with its own drawing at 16 pixels (`scripts/logo.py`,
+`src/components/brand/icon.tsx`).
+
+Signed in with a real WorkOS account and found a bug the local stand-in had
+hidden: WorkOS names a different client id as the token issuer. The issuer is now
+its own setting, and Convex also checks which app each token is for
+(`convex/auth.config.ts`, `convex/lib/access.ts`).
+
+Moved training into Retort. An admin presses Train, a trainer on the company's
+own GPU picks the run up, and it is scored on questions held back from training.
+Retort sets the bar, not the trainer. Answers from a model cannot teach until an
+admin clears that model, because some providers forbid it. Added rate limits and
+separate keys for apps and trainers, with 16 backend tests in total
+(`convex/jobs.ts`, `convex/sources.ts`, `convex/lib/keys.ts`, `trainer/`).
+
+Signed-out visitors open a sample workspace with invented data. The training path
+has only run with a stand-in in place of the model, so no model has been trained
+yet. No Git
+repository exists, so dates come from file modification times.

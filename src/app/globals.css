@@ -1,0 +1,129 @@
+@import "tailwindcss";
+@import "./brand.css";
+
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+/* next/font serves hashed family names, so point the brand tokens at them. */
+html:root {
+  --font-display: var(--next-display), "Trebuchet MS", sans-serif;
+  --font-sans: var(--next-sans), "Segoe UI", Arial, sans-serif;
+  --font-mono: var(--next-martian), ui-monospace, Consolas, monospace;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-rented: var(--rented);
+  --color-rented-ink: var(--rented-ink);
+  --color-rented-wash: var(--rented-wash);
+  --color-owned: var(--owned);
+  --color-owned-ink: var(--owned-ink);
+  --color-owned-wash: var(--owned-wash);
+  --color-critical: var(--critical);
+  --color-critical-wash: var(--critical-wash);
+  --color-deep: var(--deep);
+  --color-deep-2: var(--deep-2);
+  --color-ember: var(--ember);
+  --color-jade-deep: var(--jade-deep);
+  --color-mint: var(--mint);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+@layer base {
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  button:not(:disabled), [role="tab"] { cursor: pointer; }
+}
+
+/* Stepped corners, like a sprite. --p is the size of one step. */
+@utility pix {
+  --p: 4px;
+  --q: calc(var(--p) * 3);
+  clip-path: polygon(
+    0 var(--q), var(--p) var(--q), var(--p) var(--p), var(--q) var(--p), var(--q) 0,
+    calc(100% - var(--q)) 0, calc(100% - var(--q)) var(--p), calc(100% - var(--p)) var(--p), calc(100% - var(--p)) var(--q), 100% var(--q),
+    100% calc(100% - var(--q)), calc(100% - var(--p)) calc(100% - var(--q)), calc(100% - var(--p)) calc(100% - var(--p)), calc(100% - var(--q)) calc(100% - var(--p)), calc(100% - var(--q)) 100%,
+    var(--q) 100%, var(--q) calc(100% - var(--p)), var(--p) calc(100% - var(--p)), var(--p) calc(100% - var(--q)), 0 calc(100% - var(--q))
+  );
+  /* The clip would cut an outer ring off, so focus draws inside. */
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -6px;
+  }
+}
+/* One missing pixel per corner, for anything with a 2px border. */
+@utility pix-1 {
+  clip-path: polygon(
+    0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px,
+    100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px)
+  );
+  &:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -4px;
+  }
+}
+@utility tile {
+  @apply pix;
+  background: var(--surface);
+}
+/* Artwork breaks up into the page instead of ending at a line. */
+@utility dissolve-b {
+  mask: url(/art/fade-b.png) 0 100% / 12px 96px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 95px) no-repeat;
+}
+@utility dissolve-t {
+  mask: url(/art/fade-t.png) 0 0 / 12px 96px repeat-x, linear-gradient(#000 0 0) 0 100% / 100% calc(100% - 95px) no-repeat;
+}
+/* Brand gradients in real pixels, three CSS pixels each. */
+@utility tex-ember {
+  background: var(--ember) url(/art/tex-ember.png) 0 0 / 48px 240px repeat-x;
+  image-rendering: pixelated;
+}
+@utility tex-jade {
+  background: #0a5546 url(/art/tex-jade.png) 0 0 / 48px 180px repeat-x;
+  image-rendering: pixelated;
+}
+@utility tex-deep {
+  background: var(--deep) url(/art/tex-deep.png) 0 100% / 48px 288px repeat-x;
+  image-rendering: pixelated;
+}
+@utility payload {
+  font-family: var(--font-mono);
+  font-stretch: 85%;
+  font-size: 0.75rem;
+  line-height: 1.75;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(24px); }
+}
+.rise { animation: rise 0.9s var(--ease-rise) both; }
+@keyframes grow {
+  from { clip-path: inset(100% 0 0); }
+  to { clip-path: inset(0); }
+}
+.grow { animation: grow 0.7s steps(12, end) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .grow { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}

@@ -1,0 +1,18 @@
+import { defineApp } from "convex/server";
+import { v } from "convex/values";
+import rateLimiter from "@convex-dev/rate-limiter/convex.config.js";
+
+// Everything is optional, so the sample workspace runs with no accounts at all.
+const app = defineApp({
+  env: {
+    SAMPLE_MODE: v.optional(v.string()),
+    SENTRY_CLIENT_SECRET: v.optional(v.string()),
+    SENTRY_WORKSPACE_SLUG: v.optional(v.string()),
+    WORKOS_CLIENT_ID: v.optional(v.string()),
+    WORKOS_ISSUER: v.optional(v.string()),
+    WORKOS_API_KEY: v.optional(v.string()),
+  },
+});
+app.use(rateLimiter);
+
+export default app;
