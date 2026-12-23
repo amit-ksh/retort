@@ -7,6 +7,7 @@ import { insertTrace } from "./ingest";
 import { audit, getOwned, requireActor } from "./lib/access";
 import { chat, type Message } from "./lib/hedra";
 import { callPartner, featureState, PartnerError, reason, requireFeature, spend } from "./lib/partners";
+import { callersKey, openKey } from "./lib/vault";
 import { noteModel } from "./sources";
 
 // A phone call becomes a trace. AssemblyAI writes it down and removes names,
@@ -68,8 +69,8 @@ export const uploadUrl = mutation({
 // Returns what is wrong with the file instead of throwing, because a throw would
 // also undo deleting it.
 export const add = mutation({
-  args: { file: v.id("_storage"), workflowId: v.id("workflows"), name: v.string() },
-  handler: async (ctx, { file, workflowId, name }): Promise<string | null> => {
+  args: { file: v.id("_storage"), workflowId: v.id("workflows"), name: v.string(), browser: v.optional(v.string()) },
+  handler: async (ctx, { file, workflowId, name, browser }): Promise<string | null> => {
     const actor = await requireActor(ctx, "reviewer");
     const workflow = await getOwned(ctx, actor, workflowId);
     const info = await ctx.db.system.get(file);
@@ -84,11 +85,13 @@ export const add = mutation({
       return wrong;
     }
     await spend(ctx, actor.workspace, "calls");
+    const payer = await callersKey(ctx, actor.workspace, browser);
     const id = await ctx.db.insert("calls", {
       workspaceId: actor.workspace._id,
       workflowId,
       name: name.trim().slice(0, 80) || "Untitled call",
       status: "working",
+      partnerKey: payer?._id,
       createdBy: actor.name,
       createdAt: Date.now(),
     });
@@ -206,7 +209,7 @@ async function suggest(ctx: ActionCtx, id: Id<"calls">, words: string) {
   if (!prompt) return undefined;
   const started = Date.now();
   try {
-    const { text } = await chat({
+    const { text } = await chat(await openKey(ctx, prompt.payer), {
       model: prompt.model,
       messages: [...prompt.messages, { role: "user", content: words }],
       max_tokens: 4_096,
@@ -220,10 +223,10 @@ async function suggest(ctx: ActionCtx, id: Id<"calls">, words: string) {
 
 export const examples = internalQuery({
   args: { id: v.id("calls") },
-  handler: async (ctx, { id }): Promise<{ model: string; messages: Message[] } | null> => {
+  handler: async (ctx, { id }): Promise<{ payer: Id<"partnerKeys">; model: string; messages: Message[] } | null> => {
     const call = await ctx.db.get(id);
-    const [workflow, workspace] = call ? await Promise.all([ctx.db.get(call.workflowId), ctx.db.get(call.workspaceId)]) : [];
-    if (!workflow || !workspace || featureState(workspace, "rented") !== "ready") return null;
+    const workflow = call && (await ctx.db.get(call.workflowId));
+    if (!workflow || !call.partnerKey) return null;
     const reviewed = await Promise.all(
       (["corrected", "accepted"] as const).map((status) =>
         ctx.db
@@ -237,7 +240,7 @@ export const examples = internalQuery({
       { role: "user", content: t.input },
       { role: "assistant", content: t.correction ?? t.output },
     ]);
-    return messages.length ? { model: workflow.rentedModel, messages } : null;
+    return messages.length ? { payer: call.partnerKey, model: workflow.rentedModel, messages } : null;
   },
 });
 

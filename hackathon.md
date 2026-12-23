@@ -22,7 +22,7 @@
 - **WorkOS:** AuthKit sign-in, organizations as workspaces, and roles read from the access token; used with a live WorkOS staging account (`src/proxy.server.ts`, `convex/auth.config.ts`, `convex/account.ts`, `convex/lib/workos.ts`)
 - **AssemblyAI:** turns a phone recording into a trace with names and numbers removed, then deletes the transcript; off until `ASSEMBLYAI_API_KEY` is set, and run for real with a made-up call, locally and on the live site (`convex/calls.ts`, `src/components/app/calls.tsx`)
 - **Daytona:** runs a customer's own Python check in a throwaway sandbox and uses the score as a gate; off until `DAYTONA_API_KEY` is set, and run for real on 100 answers, locally and on the live site (`convex/lib/daytona.ts`, `convex/checks.ts`)
-- **Hedra:** code for comparing with a large model, hosting an approved model on a rented GPU, and a gateway; off until `HEDRA_API_KEY` is set, and tested only against a stand-in because the account has no credit (`convex/lib/hedra.ts`, `convex/hosting.ts`, `convex/gateway.ts`)
+- **Hedra:** code for comparing with a large model, hosting an approved model on a rented GPU, and a gateway; each customer adds their own key, which is stored encrypted; refusing a wrong key was tried with the real service, the rest only against a stand-in because the account has no credit (`convex/vault.ts`, `convex/lib/hedra.ts`, `convex/hosting.ts`, `convex/gateway.ts`)
 
 ## Log
 

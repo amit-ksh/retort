@@ -5,11 +5,12 @@ import { action, internalAction, internalMutation, internalQuery, mutation, quer
 import { audit, getOwned, requireActor } from "./lib/access";
 import { hmac } from "./lib/crypto";
 import { createSandbox, getSandbox, gpus, stopSandbox } from "./lib/hedra";
-import { featureState, PartnerError, reason, spend } from "./lib/partners";
+import { PartnerError, reason, spendOwn } from "./lib/partners";
+import { callersKey, openKey, vaultSecret } from "./lib/vault";
 import { hostStatus } from "./schema";
 
-// Runs an approved model on a GPU rented from Hedra by the hour. Optional: a
-// company can serve the same weights itself.
+// Runs an approved model on a GPU rented from Hedra by the hour, with the
+// customer's own key. Optional: a company can serve the same weights itself.
 //
 // Three things stop a forgotten model from costing money: an end time chosen at
 // the start, a stop after 15 quiet minutes, and a stop when the run is retired.
@@ -20,7 +21,7 @@ const START_WITHIN = 25 * 60_000;
 export const MODEL_NAME = "owned";
 
 /** The model server's password. Worked out when needed, so it is never stored. */
-export const serverKey = async (id: Id<"hosts">) => await hmac(process.env.HEDRA_API_KEY ?? "", `host ${id}`);
+export const serverKey = async (id: Id<"hosts">) => await hmac(vaultSecret(), `host ${id}`);
 
 const live = (host: Doc<"hosts"> | null) => host?.status === "starting" || host?.status === "ready";
 
@@ -33,22 +34,19 @@ export const list = query({
       .withIndex("by_workspace", (q) => q.eq("workspaceId", workspace._id))
       .order("desc")
       .take(50);
-    return {
-      state: featureState(workspace, "hosting"),
-      hosts: hosts.map(({ _id, runId, status, gpu, usdPerHour, hours, chargedUsd, error, createdAt }) => ({
-        _id, runId, status, gpu, usdPerHour, hours, chargedUsd, error, createdAt,
-      })),
-    };
+    return hosts.map(({ _id, runId, status, gpu, usdPerHour, hours, chargedUsd, error, createdAt }) => ({
+      _id, runId, status, gpu, usdPerHour, hours, chargedUsd, error, createdAt,
+    }));
   },
 });
 
 /** GPUs on offer, at this account's own prices. */
 export const offers = action({
-  args: {},
-  handler: async (ctx): Promise<Awaited<ReturnType<typeof gpus>>> => {
-    await ctx.runQuery(internal.checks.allowed, { feature: "hosting" });
+  args: { browser: v.optional(v.string()) },
+  handler: async (ctx, { browser }): Promise<Awaited<ReturnType<typeof gpus>>> => {
+    const payer: Id<"partnerKeys"> = await ctx.runQuery(internal.checks.payer, { browser });
     try {
-      return await gpus();
+      return await gpus(await openKey(ctx, payer));
     } catch (error) {
       throw new ConvexError(reason(error));
     }
@@ -56,8 +54,8 @@ export const offers = action({
 });
 
 export const start = mutation({
-  args: { runId: v.id("runs"), gpu: v.string(), hours: v.number(), usdPerHour: v.number() },
-  handler: async (ctx, { runId, gpu, hours, usdPerHour }) => {
+  args: { runId: v.id("runs"), gpu: v.string(), hours: v.number(), usdPerHour: v.number(), browser: v.optional(v.string()) },
+  handler: async (ctx, { runId, gpu, hours, usdPerHour, browser }) => {
     const actor = await requireActor(ctx, "admin");
     const run = await getOwned(ctx, actor, runId);
     if (run.status !== "promoted") throw new ConvexError("Promote this run first. Only an approved model can be hosted.");
@@ -71,11 +69,12 @@ export const start = mutation({
         .first();
       if (other) throw new ConvexError("This workflow already has a hosted model.");
     }
-    await spend(ctx, actor.workspace, "hosting");
+    const partnerKey = await spendOwn(ctx, actor.workspace, await callersKey(ctx, actor.workspace, browser));
     const id = await ctx.db.insert("hosts", {
       workspaceId: actor.workspace._id,
       workflowId: run.workflowId,
       runId,
+      partnerKey,
       status: "starting",
       gpu,
       usdPerHour,
@@ -101,7 +100,7 @@ export const stop = mutation({
 
 export async function close(ctx: MutationCtx, host: Doc<"hosts">) {
   await ctx.db.patch(host._id, { status: "stopped" });
-  if (host.sandbox) await ctx.scheduler.runAfter(0, internal.hosting.shutDown, { sandbox: host.sandbox });
+  if (host.sandbox) await ctx.scheduler.runAfter(0, internal.hosting.shutDown, { sandbox: host.sandbox, partnerKey: host.partnerKey });
 }
 
 /** Stops whatever is hosted for a workflow. */
@@ -138,6 +137,7 @@ export const plan = internalQuery({
     const run = await ctx.db.get(host.runId);
     if (!run?.adapter) return null;
     return {
+      partnerKey: host.partnerKey,
       gpu: host.gpu,
       hours: host.hours,
       baseModel: run.baseModel,
@@ -154,7 +154,7 @@ export const create = internalAction({
     if (!plan) return;
     // Known before Hedra answers, so it can be stopped even if the answer is lost.
     const name = `retort-${id.slice(0, 20)}`;
-    let asked = false;
+    let key: string | undefined; // Set once Hedra has been asked for a GPU
     try {
       const { adapterUrl, sha256 } = plan;
       if (!adapterUrl || !sha256) throw new PartnerError("This run has no fingerprint for its weights, so it cannot be hosted.");
@@ -163,8 +163,8 @@ export const create = internalAction({
       if (!/^[\w.-]+\/[\w.-]+$/.test(plan.baseModel)) {
         throw new PartnerError("The base model needs its full Hugging Face name, such as Qwen/Qwen3-0.6B.");
       }
-      asked = true;
-      const sandbox = await createSandbox({
+      key = await openKey(ctx, plan.partnerKey);
+      const sandbox = await createSandbox(key, {
         name,
         image: "vllm/vllm-openai:latest",
         gpu: `${plan.gpu}:1`,
@@ -185,10 +185,10 @@ export const create = internalAction({
         sandbox: sandbox.id,
         usdPerHour: sandbox.billing.usd_per_hour,
       });
-      if (!wanted) await stopSandbox(sandbox.id); // Someone pressed Stop meanwhile.
+      if (!wanted) await stopSandbox(key, sandbox.id); // Someone pressed Stop meanwhile.
       else await ctx.scheduler.runAfter(15_000, internal.hosting.watch, { id });
     } catch (error) {
-      if (asked) await stopSandbox(name).catch(() => {});
+      if (key) await stopSandbox(key, name).catch(() => {});
       await ctx.runMutation(internal.hosting.observe, { id, status: "failed", error: reason(error) });
     }
   },
@@ -228,7 +228,8 @@ export const watch = internalAction({
     if (!host?.sandbox) return;
     let next = host.status === "ready" ? 120_000 : 15_000;
     try {
-      const { status, end_message, url, internet_url, instances, billing } = await getSandbox(host.sandbox);
+      const key = await openKey(ctx, host.partnerKey);
+      const { status, end_message, url, internet_url, instances, billing } = await getSandbox(key, host.sandbox);
       const chargedUsd = billing.charged_usd ?? undefined;
       const over = status === "ended" || status === "failed" || status === "stopping";
       const address = internet_url ?? url;
@@ -243,7 +244,7 @@ export const watch = internalAction({
         return;
       }
       if (host.status === "starting" && Date.now() - host.createdAt > START_WITHIN) {
-        await stopSandbox(host.sandbox);
+        await stopSandbox(key, host.sandbox);
         await ctx.runMutation(internal.hosting.observe, {
           id,
           chargedUsd,
@@ -267,14 +268,14 @@ export const watch = internalAction({
 });
 
 export const shutDown = internalAction({
-  args: { sandbox: v.string(), tries: v.optional(v.number()) },
-  handler: async (ctx, { sandbox, tries = 0 }) => {
+  args: { sandbox: v.string(), partnerKey: v.id("partnerKeys"), tries: v.optional(v.number()) },
+  handler: async (ctx, { sandbox, partnerKey, tries = 0 }) => {
     try {
-      await stopSandbox(sandbox);
+      await stopSandbox(await openKey(ctx, partnerKey), sandbox);
     } catch (error) {
       reason(error);
       // It is costing money, so keep asking. Its own end time is the last resort.
-      if (tries < 10) await ctx.scheduler.runAfter(30_000, internal.hosting.shutDown, { sandbox, tries: tries + 1 });
+      if (tries < 10) await ctx.scheduler.runAfter(30_000, internal.hosting.shutDown, { sandbox, partnerKey, tries: tries + 1 });
     }
   },
 });

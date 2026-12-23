@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { Film } from "@/components/brand/film";
 import { Glyph } from "@/components/brand/glyph";
 import { Logo } from "@/components/brand/logo";
 import { OneTrace } from "@/components/brand/one-trace";
@@ -55,6 +56,11 @@ export default function Home() {
       </section>
 
       <main>
+        <section className={`${wrap} pt-24 sm:pt-32`}>
+          <h2 className={`${heading} mb-10 max-w-4xl`}>Watch a small model learn the job</h2>
+          <Film />
+        </section>
+
         <section className={`${wrap} py-24 sm:py-32`}>
           <h2 className={`${heading} max-w-4xl`}>See how much of your AI is really yours</h2>
           <p className="mt-5 max-w-xl text-lg text-ink-2">

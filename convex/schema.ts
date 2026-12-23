@@ -195,6 +195,7 @@ export default defineSchema({
     score: v.optional(v.number()),
     tests: v.optional(v.number()),
     offline: v.optional(v.boolean()), // Did the sandbox really have no network?
+    partnerKey: v.optional(v.id("partnerKeys")), // Who pays for the rented model
     error: v.optional(v.string()),
     createdBy: v.string(),
     createdAt: v.number(),
@@ -211,6 +212,7 @@ export default defineSchema({
     name: v.string(),
     status: callStatus,
     traceId: v.optional(v.id("traces")),
+    partnerKey: v.optional(v.id("partnerKeys")), // Pays for a first answer, if there is one
     error: v.optional(v.string()),
     createdBy: v.string(),
     createdAt: v.number(),
@@ -221,6 +223,7 @@ export default defineSchema({
     workspaceId: v.id("workspaces"),
     workflowId: v.id("workflows"),
     runId: v.id("runs"),
+    partnerKey: v.id("partnerKeys"), // Who pays for it
     status: hostStatus,
     gpu: v.string(),
     usdPerHour: v.number(),
@@ -233,7 +236,19 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_workflow_and_status", ["workflowId", "status"])
+    .index("by_partnerKey_and_status", ["partnerKey", "status"])
     .index("by_workspace", ["workspaceId"]),
+
+  // Hedra keys that customers brought. Encrypted (lib/vault.ts).
+  partnerKeys: defineTable({
+    workspaceId: v.id("workspaces"),
+    owner: v.string(), // "team", or the hash of a sample visitor's browser secret
+    sealed: v.string(),
+    ending: v.string(), // The last four characters, to tell keys apart
+    addedBy: v.string(),
+    createdAt: v.number(),
+    removedAt: v.optional(v.number()), // Kept a few minutes to stop a rented GPU
+  }).index("by_workspace_and_owner_and_removedAt", ["workspaceId", "owner", "removedAt"]),
 
   apiKeys: defineTable({
     workspaceId: v.id("workspaces"),
@@ -241,6 +256,7 @@ export default defineSchema({
     kind: keyKind,
     prefix: v.string(),
     hash: v.string(),
+    owner: v.optional(v.string()), // Whose Hedra key it may spend, in the sample
     createdAt: v.number(),
     revokedAt: v.optional(v.number()),
   })

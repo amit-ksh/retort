@@ -8,13 +8,13 @@ const app = defineApp({
   env: {
     SAMPLE_MODE: v.optional(v.string()),
     SAMPLE_RESET: v.optional(v.string()),
-    // Which paid features the public sample may use: "calls,checks,rented,hosting".
+    // Which paid features the public sample may use: "calls,checks".
     SAMPLE_ALLOWS: v.optional(v.string()),
     ASSEMBLYAI_API_KEY: v.optional(v.string()),
     DAYTONA_API_KEY: v.optional(v.string()),
-    HEDRA_API_KEY: v.optional(v.string()),
-    // "true" opens the Hedra features. Until then they say "coming soon".
-    HEDRA_ON: v.optional(v.string()),
+    // Encrypts the Hedra keys that customers add. Made by scripts/keys.mjs. If it
+    // changes, every stored key has to be added again.
+    KEY_SECRET: v.optional(v.string()),
     SENTRY_CLIENT_SECRET: v.optional(v.string()),
     SENTRY_WORKSPACE_SLUG: v.optional(v.string()),
     WORKOS_CLIENT_ID: v.optional(v.string()),

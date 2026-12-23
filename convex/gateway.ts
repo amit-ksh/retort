@@ -7,7 +7,8 @@ import { countRequest, insertTrace } from "./ingest";
 import type { ChatBody } from "./lib/contracts";
 import { chat, chatModels, readCompletion } from "./lib/hedra";
 import { spendKey } from "./lib/keys";
-import { callPartner, featureState, PartnerError, reason, withinBudget } from "./lib/partners";
+import { callPartner, PartnerError, reason, withinBudget } from "./lib/partners";
+import { keyOwner, openKey, ownedKey } from "./lib/vault";
 import { routeValidator } from "./schema";
 import { noteModel } from "./sources";
 
@@ -29,16 +30,20 @@ export const route = internalMutation({
         .unique(),
     ]);
     if (!workspace || !workflow) return "missing" as const;
+    // In the public sample, a key made in one browser spends that browser's Hedra
+    // key and reaches that browser's models, never another visitor's.
+    const payer = await ownedKey(ctx, workspace._id, workspace.isSample ? key.owner : await keyOwner(workspace, undefined));
     const host = await ctx.db
       .query("hosts")
       .withIndex("by_workflow_and_status", (q) => q.eq("workflowId", workflow._id).eq("status", "ready"))
       .first();
     const run = host && (await ctx.db.get(host.runId));
-    const owned = host?.url && run?.status === "promoted" ? { id: host._id, url: host.url, model: run.name } : null;
-    const rented = featureState(workspace, "rented") === "ready" ? workflow.rentedModel : null;
+    const theirs = !workspace.isSample || host?.partnerKey === payer?._id;
+    const owned = host?.url && theirs && run?.status === "promoted" ? { id: host._id, url: host.url, model: run.name } : null;
+    const rented = payer && { model: workflow.rentedModel, payer: payer._id };
     if (!owned && !rented) return "unserved" as const;
     // A customer's own traffic has only the key's limit. The public sample has a daily one.
-    if (workspace.isSample && !(await withinBudget(ctx, workspace))) return "limited" as const;
+    if (workspace.isSample && !(await withinBudget(ctx, workspace, payer?._id))) return "limited" as const;
     return { workflowId: workflow._id, owned, rented };
   },
 });
@@ -90,9 +95,9 @@ async function askOwned(host: { id: Id<"hosts">; url: string }, body: ChatBody, 
 
 // Prices change rarely. Each running copy of this code looks them up once an hour.
 let prices: { at: number; by: Map<string, { input: number; output: number }> } | undefined;
-async function costOf(model: string, tokensIn: number, tokensOut: number) {
+async function costOf(key: string, model: string, tokensIn: number, tokensOut: number) {
   if (!prices || prices.at < Date.now() - 3_600_000) {
-    prices = { at: Date.now(), by: new Map((await chatModels().catch(() => [])).map((m) => [m.id, m])) };
+    prices = { at: Date.now(), by: new Map((await chatModels(key).catch(() => [])).map((m) => [m.id, m])) };
   }
   const price = prices.by.get(model);
   return price ? (tokensIn * price.input + tokensOut * price.output) / 1_000_000 : 0;
@@ -100,7 +105,11 @@ async function costOf(model: string, tokensIn: number, tokensOut: number) {
 
 export async function answer(
   ctx: ActionCtx,
-  to: { workflowId: Id<"workflows">; owned: { id: Id<"hosts">; url: string; model: string } | null; rented: string | null },
+  to: {
+    workflowId: Id<"workflows">;
+    owned: { id: Id<"hosts">; url: string; model: string } | null;
+    rented: { model: string; payer: Id<"partnerKeys"> } | null;
+  },
   body: ChatBody,
 ) {
   const question = flatten(body.messages);
@@ -140,8 +149,9 @@ export async function answer(
       fellBack = true;
     }
   }
-  const model = to.rented!;
-  const reply = await chat({ model, messages: body.messages, max_tokens: body.max_tokens, temperature: body.temperature });
+  const { model, payer } = to.rented!;
+  const key = await openKey(ctx, payer);
+  const reply = await chat(key, { model, messages: body.messages, max_tokens: body.max_tokens, temperature: body.temperature });
   const latencyMs = Date.now() - started;
-  return await done("rented", model, reply, await costOf(model, reply.tokensIn, reply.tokensOut), latencyMs);
+  return await done("rented", model, reply, await costOf(key, model, reply.tokensIn, reply.tokensOut), latencyMs);
 }

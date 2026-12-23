@@ -1,6 +1,6 @@
 # Retort: system architecture
 
-The visual version is served at `/architecture`. **Built** means it is in this repository and tested. **Built, not run** means it is written and tested against a stand-in, but has never run with the real service. The app calls it "Coming soon". **Planned** means designed here and not written yet.
+The visual version is served at `/architecture`. **Built** means it is in this repository and tested. **Built, not run** means it is written and tested against a stand-in, but has never run with the real service. **Planned** means designed here and not written yet.
 
 ## 1. What the system must do
 
@@ -196,9 +196,10 @@ Bodies are JSON, at most 128 KB. `/v1` routes take `Authorization: Bearer rt_…
 | `WORKOS_ISSUER` | Convex. Who signs the tokens, copied from WorkOS. Can name another client id, so Convex also checks each token's `client_id` | Used when set |
 | `WORKOS_API_KEY` | Convex only | Used when set |
 | `WORKOS_COOKIE_PASSWORD`, `NEXT_PUBLIC_WORKOS_REDIRECT_URI` | `.env.local` | Used when set |
-| `ASSEMBLYAI_API_KEY`, `DAYTONA_API_KEY`, `HEDRA_API_KEY` | Convex, copied by `scripts/keys.mjs` | Used when set |
-| `HEDRA_ON` | Convex. `true` opens the Hedra features. Until then they say "Coming soon" and the server refuses them | Off |
-| `SAMPLE_ALLOWS` | Convex. Which paid features the public sample may use: `calls`, `checks`, `rented`, `hosting`. None by default | Used when set |
+| `ASSEMBLYAI_API_KEY`, `DAYTONA_API_KEY` | Convex, copied by `scripts/keys.mjs` | Used when set |
+| `KEY_SECRET` | Convex, made by `scripts/keys.mjs`. Encrypts the Hedra keys that customers add | Needed to add a key |
+| A customer's Hedra key | Convex table `partnerKeys`, encrypted with AES-GCM. Shared by a team, or tied to one browser in the public sample (`convex/vault.ts`) | Added in the app |
+| `SAMPLE_ALLOWS` | Convex. Which paid features the public sample may use: `calls`, `checks`. None by default | Used when set |
 
 ## 12. Build order
 

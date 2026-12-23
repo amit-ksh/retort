@@ -3,12 +3,14 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import { Check, Copy } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { useHedraKey } from "@/components/app/hedra-key";
 import { Partners } from "@/components/app/partners";
 import { Loading, PageTitle } from "@/components/app/shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorNote } from "@/components/ui/feedback";
 import { Input, Select } from "@/components/ui/field";
+import { browserSecret } from "@/lib/browser";
 import { errorText, timeLabel } from "@/lib/utils";
 import { api } from "../../../../convex/_generated/api";
 
@@ -32,7 +34,7 @@ function CopyButton({ text }: { text: string }) {
 
 export default function ConnectPage() {
   const keys = useQuery(api.workspace.listKeys);
-  const partners = useQuery(api.workspace.partners);
+  const isSample = useHedraKey()?.isSample;
   const createKey = useAction(api.workspace.createKey);
   const revokeKey = useMutation(api.workspace.revokeKey);
   const [secret, setSecret] = useState<{ kind: "app" | "trainer"; key: string }>();
@@ -48,7 +50,7 @@ export default function ConnectPage() {
     try {
       const data = new FormData(form);
       const kind = data.get("kind") === "trainer" ? "trainer" : "app";
-      setSecret({ kind, key: await createKey({ name: String(data.get("name")), kind }) });
+      setSecret({ kind, key: await createKey({ name: String(data.get("name")), kind, browser: browserSecret() }) });
       form.reset();
     } catch (err) {
       setError(errorText(err));
@@ -195,14 +197,15 @@ python trainer/train.py`;
         <section className="scope-dark pix tex-deep min-w-0 p-6 text-ink sm:p-8">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-display text-2xl font-semibold tracking-tight">4. Or use the gateway</h2>
-            {partners?.rented === "coming soon" ? <Badge>Coming soon</Badge> : <CopyButton text={gateway} />}
+            <CopyButton text={gateway} />
           </div>
           <pre className="payload overflow-x-auto bg-black/30 p-5" tabIndex={0}>
             {gateway}
           </pre>
           <p className="mt-4 text-ink-2">
-            One address that picks the model for you, in OpenAI’s format. Your hosted model answers. If it fails or takes over
+            One address that picks the model for you, in OpenAI’s format. It needs your Hedra key. Your hosted model answers. If it fails or takes over
             ten seconds, the rented one does. Every answer becomes a trace.
+            {isSample && " In this sample, use an app key made in the same browser as your Hedra key."}
           </p>
         </section>
         </div>

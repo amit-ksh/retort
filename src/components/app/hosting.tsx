@@ -3,11 +3,12 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState, type FormEvent } from "react";
-import { ComingSoon } from "@/components/app/partners";
+import { AddHedraKey, useHedraKey } from "@/components/app/hedra-key";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { ErrorNote } from "@/components/ui/feedback";
 import { Field, Select } from "@/components/ui/field";
+import { browserSecret } from "@/lib/browser";
 import { errorText, timeLabel } from "@/lib/utils";
 import { api } from "../../../convex/_generated/api";
 
@@ -30,13 +31,13 @@ function Host({ run }: { run: Run }) {
   const change = (next: boolean) => {
     setOpen(next);
     setError("");
-    if (next) load().then(setOffers, (e) => setError(errorText(e)));
+    if (next) load({ browser: browserSecret() }).then(setOffers, (e) => setError(errorText(e)));
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!offer) return;
     try {
-      await start({ runId: run._id, gpu: offer.model, hours, usdPerHour: offer.usdPerHour });
+      await start({ runId: run._id, gpu: offer.model, hours, usdPerHour: offer.usdPerHour, browser: browserSecret() });
       setOpen(false);
     } catch (err) {
       setError(errorText(err));
@@ -91,11 +92,12 @@ function Host({ run }: { run: Run }) {
 
 /** Where an approved model is running, or a way to run it. */
 export function Hosting({ run }: { run: Run }) {
-  const data = useQuery(api.hosting.list);
+  const hosts = useQuery(api.hosting.list);
+  const hedra = useHedraKey();
   const stop = useMutation(api.hosting.stop);
   const [error, setError] = useState("");
-  if (!data || run.status !== "promoted" || (data.state !== "ready" && data.state !== "coming soon" && !data.hosts.length)) return null;
-  const host = data.hosts.find((h) => h.runId === run._id);
+  if (!hosts || !hedra || run.status !== "promoted") return null;
+  const host = hosts.find((h) => h.runId === run._id);
   const live = host?.status === "starting" || host?.status === "ready";
   return (
     <section className="mt-6 border-t-2 border-line pt-5" aria-label="Hosting" aria-live="polite">
@@ -116,10 +118,8 @@ export function Hosting({ run }: { run: Run }) {
         <Button size="sm" variant="soft" onClick={() => stop({ id: host._id }).catch((e) => setError(errorText(e)))}>
           Stop hosting
         </Button>
-      ) : data.state === "coming soon" ? (
-        <ComingSoon>Host this model</ComingSoon>
       ) : run.shared ? (
-        data.state === "ready" && <Host run={run} />
+        hedra.canChange && (hedra.key ? <Host run={run} /> : <AddHedraKey>Host this model</AddHedraKey>)
       ) : (
         <p className="text-ink-2">
           The weights are only on your trainer. Serve them there, or train with <code className="payload">--share</code> to

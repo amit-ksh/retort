@@ -280,6 +280,10 @@ http.route({
     const page = await find(path);
     const file = page ?? (await find("/404.html"));
     if (!file?.storageUrl) return json(404, { error: "Not found." });
+    // Storage can send part of a file, which browsers need to play and skip through a video.
+    if (page && path.endsWith(".mp4")) {
+      return new Response(null, { status: 302, headers: { Location: file.storageUrl, "Cache-Control": "no-cache" } });
+    }
 
     const headers: Record<string, string> = {
       "Content-Type": file.contentType,

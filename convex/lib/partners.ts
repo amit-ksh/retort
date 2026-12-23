@@ -1,29 +1,20 @@
 import { ConvexError } from "convex/values";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { limits } from "./limits";
 
 // Partners cost money, so each feature is off until its key is set. Visitors to
 // the public sample act as its admin, so there a feature also has to be named in
-// SAMPLE_ALLOWS.
+// SAMPLE_ALLOWS. Hedra is different: customers bring their own key (vault.ts).
 
-const KEYS = {
-  calls: "ASSEMBLYAI_API_KEY",
-  checks: "DAYTONA_API_KEY",
-  rented: "HEDRA_API_KEY",
-  hosting: "HEDRA_API_KEY",
-} as const;
+const KEYS = { calls: "ASSEMBLYAI_API_KEY", checks: "DAYTONA_API_KEY" } as const;
 export type Feature = keyof typeof KEYS;
 export const FEATURES = Object.keys(KEYS) as Feature[];
 
 type Workspace = Pick<Doc<"workspaces">, "_id" | "isSample">;
-export type FeatureState = "ready" | "coming soon" | "no key" | "off in the sample";
-
-// Written, but never run with a real model. HEDRA_ON opens them.
-const COMING_SOON: Feature[] = ["rented", "hosting"];
+export type FeatureState = "ready" | "no key" | "off in the sample";
 
 export function featureState(workspace: Workspace, feature: Feature): FeatureState {
-  if (COMING_SOON.includes(feature) && process.env.HEDRA_ON !== "true") return "coming soon";
   if (!process.env[KEYS[feature]]) return "no key";
   const allowed = (process.env.SAMPLE_ALLOWS ?? "").split(",").map((name) => name.trim());
   return workspace.isSample && !allowed.includes(feature) ? "off in the sample" : "ready";
@@ -31,13 +22,13 @@ export function featureState(workspace: Workspace, feature: Feature): FeatureSta
 
 export function requireFeature(workspace: Workspace, feature: Feature) {
   const state = featureState(workspace, feature);
-  if (state === "coming soon") throw new ConvexError("This is coming soon.");
   if (state === "no key") throw new ConvexError(`This needs ${KEYS[feature]}, which is not set in Convex.`);
   if (state !== "ready") throw new ConvexError("This is switched off in the public sample, because it costs money to run.");
 }
 
-export async function withinBudget(ctx: MutationCtx, workspace: Workspace) {
-  return (await limits.limit(ctx, workspace.isSample ? "samplePaid" : "paid", { key: workspace._id })).ok;
+/** Work paid for with our key counts per workspace, and with a customer's own per key. */
+export async function withinBudget(ctx: MutationCtx, workspace: Workspace, own?: Id<"partnerKeys">) {
+  return (await limits.limit(ctx, workspace.isSample ? "samplePaid" : "paid", { key: own ?? workspace._id })).ok;
 }
 
 export async function spend(ctx: MutationCtx, workspace: Workspace, feature: Feature) {
@@ -46,6 +37,16 @@ export async function spend(ctx: MutationCtx, workspace: Workspace, feature: Fea
     throw new ConvexError("This workspace has used today's allowance for paid features. Try again tomorrow.");
   }
 }
+
+/** The caller's own Hedra key, counted against its daily limit. */
+export async function spendOwn(ctx: MutationCtx, workspace: Workspace, key: Doc<"partnerKeys"> | null) {
+  if (!key) throw new ConvexError(NEEDS_KEY);
+  if (!(await withinBudget(ctx, workspace, key._id))) {
+    throw new ConvexError("This Hedra key has reached today's limit in Retort. Try again tomorrow.");
+  }
+  return key._id;
+}
+export const NEEDS_KEY = "Add your Hedra key first, on the Connect page.";
 
 /** A failure whose message is safe and useful to show to a person. */
 export class PartnerError extends Error {}

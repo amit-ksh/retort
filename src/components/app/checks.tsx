@@ -3,11 +3,12 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState, type FormEvent } from "react";
-import { ComingSoon } from "@/components/app/partners";
+import { AddHedraKey, useHedraKey } from "@/components/app/hedra-key";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { ErrorNote } from "@/components/ui/feedback";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { browserSecret } from "@/lib/browser";
 import { errorText, percent, plural } from "@/lib/utils";
 import { api } from "../../../convex/_generated/api";
 
@@ -84,12 +85,12 @@ function Compare({ run }: { run: Run }) {
   const change = (next: boolean) => {
     setOpen(next);
     setError("");
-    if (next && !models) load().then(setModels, (e) => setError(errorText(e)));
+    if (next && !models) load({ browser: browserSecret() }).then(setModels, (e) => setError(errorText(e)));
   };
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     try {
-      await compare({ runId: run._id, model: String(new FormData(e.currentTarget).get("model")) });
+      await compare({ runId: run._id, model: String(new FormData(e.currentTarget).get("model")), browser: browserSecret() });
       setOpen(false);
     } catch (err) {
       setError(errorText(err));
@@ -141,12 +142,12 @@ function said(check: Check) {
 /** Extra tests for a run that is waiting for a decision. */
 export function Checks({ run }: { run: Run }) {
   const data = useQuery(api.checks.list, { runId: run._id });
+  const hedra = useHedraKey();
   if (!data) return null;
   const open = run.status === "evaluated";
   const canGrade = open && data.graders === "ready" && data.hasAnswers;
-  const canCompare = open && data.rented === "ready" && run.tests > 0;
-  const soon = open && data.rented === "coming soon" && run.tests > 0;
-  if (!canGrade && !canCompare && !soon && data.checks.length === 0) return null;
+  const canCompare = open && !!hedra?.available && hedra.canChange && run.tests > 0;
+  if (!canGrade && !canCompare && data.checks.length === 0) return null;
   return (
     <section className="mt-6 border-t-2 border-line pt-5" aria-label="More tests">
       {data.checks.length > 0 && (
@@ -161,8 +162,7 @@ export function Checks({ run }: { run: Run }) {
       )}
       <div className="flex flex-wrap gap-2">
         {canGrade && <OwnCheck run={run} lastCode={data.lastCode} />}
-        {canCompare && <Compare run={run} />}
-        {soon && <ComingSoon>Ask a large model</ComingSoon>}
+        {canCompare && (hedra.key ? <Compare run={run} /> : <AddHedraKey>Ask a large model</AddHedraKey>)}
       </div>
     </section>
   );

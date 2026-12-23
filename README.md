@@ -70,13 +70,12 @@ To try it on real questions, download [Banking77](https://huggingface.co/dataset
 
 ## Connect the optional partners
 
-Each feature stays off until its key is set in Convex. **Connect** shows which ones are on.
+These features stay off until their key is set in Convex. **Connect** shows which ones are on.
 
 | Key | What it turns on | Tried for real |
 |---|---|---|
 | `ASSEMBLYAI_API_KEY` | **Traces**, "Add a call": a phone recording becomes a trace with names and numbers removed. The recording and AssemblyAI's transcript are deleted | Yes, one made-up call |
 | `DAYTONA_API_KEY` | **Runs**, "Add your own check": your Python scores the answers in a throwaway sandbox and becomes a gate | Yes, on 100 answers |
-| `HEDRA_API_KEY` | **Runs**, "Ask a large model" and hosting on a rented GPU, plus the gateway at `POST /v1/chat/completions`. Shown as "Coming soon" until `HEDRA_ON` is `true` in Convex | No. It needs a funded Hedra account |
 
 Put the keys in `.env.local`, then copy them into Convex. The script prints their names only:
 
@@ -85,7 +84,17 @@ node scripts/keys.mjs                    # the Convex on this machine
 node scripts/keys.mjs <deployment name>  # one online
 ```
 
-These cost money, and visitors act as admin in the sample workspace. So there each feature must also be named in `SAMPLE_ALLOWS`, a list such as `calls,checks` (also `rented`, `hosting`), and together they stop after 20 uses a day.
+These cost money, and visitors act as admin in the sample workspace. So there each feature must also be named in `SAMPLE_ALLOWS`, a list such as `calls,checks`, and together they stop after 20 uses a day.
+
+### Hedra: each customer brings their own key
+
+"Ask a large model", hosting on a rented GPU, and the gateway at `POST /v1/chat/completions` run on the customer's own Hedra account. An admin adds the key under **Connect**. Retort asks Hedra for the account's balance to test it, which is free, then stores the key encrypted. No page or API returns it.
+
+- In a company's workspace, the team shares one key.
+- In the public sample, a key works only in the browser that added it, and the nightly reset deletes it.
+- Removing a key also stops any GPU it pays for.
+
+The encryption secret is `KEY_SECRET`, which `scripts/keys.mjs` makes the first time it runs. If it is lost, every key has to be added again. These features have not run with a funded Hedra account yet.
 
 On Daytona's first two tiers, a sandbox can still reach some of the internet. Each check says whether that was so.
 

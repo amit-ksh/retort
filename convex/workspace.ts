@@ -5,6 +5,7 @@ import { audit, getOwned, requireActor } from "./lib/access";
 import { sha256 } from "./lib/crypto";
 import { limits } from "./lib/limits";
 import { FEATURES, featureState, type Feature, type FeatureState } from "./lib/partners";
+import { keyOwner } from "./lib/vault";
 import { keyKind } from "./schema";
 
 const WINDOW_DAYS = 30;
@@ -117,8 +118,8 @@ export const listKeys = query({
 // An action, because mutations have no secure randomness. The key is returned
 // once and only its hash is stored.
 export const createKey = action({
-  args: { name: v.string(), kind: keyKind },
-  handler: async (ctx, { name, kind }): Promise<string> => {
+  args: { name: v.string(), kind: keyKind, browser: v.optional(v.string()) },
+  handler: async (ctx, { name, kind, browser }): Promise<string> => {
     const bytes = crypto.getRandomValues(new Uint8Array(24));
     const key = `rt_${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
     await ctx.runMutation(internal.workspace.storeKey, {
@@ -126,19 +127,21 @@ export const createKey = action({
       kind,
       prefix: key.slice(0, 9),
       hash: await sha256(key),
+      browser,
     });
     return key;
   },
 });
 
 export const storeKey = internalMutation({
-  args: { name: v.string(), kind: keyKind, prefix: v.string(), hash: v.string() },
-  handler: async (ctx, args) => {
+  args: { name: v.string(), kind: keyKind, prefix: v.string(), hash: v.string(), browser: v.optional(v.string()) },
+  handler: async (ctx, { browser, ...args }) => {
     const actor = await requireActor(ctx, "admin");
     const { ok } = await limits.limit(ctx, "newKey", { key: actor.workspace._id });
     if (!ok) throw new ConvexError("That is a lot of keys. Wait a few minutes and try again.");
     await ctx.db.insert("apiKeys", {
       ...args,
+      owner: (await keyOwner(actor.workspace, browser)) ?? undefined,
       workspaceId: actor.workspace._id,
       createdAt: Date.now(),
     });

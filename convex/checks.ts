@@ -1,12 +1,13 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { type Actor, audit, getOwned, requireActor } from "./lib/access";
 import { runCheck, type Row } from "./lib/daytona";
 import { chat, chatModels } from "./lib/hedra";
-import { featureState, reason, requireFeature, spend } from "./lib/partners";
+import { featureState, NEEDS_KEY, reason, spend, spendOwn } from "./lib/partners";
 import { mean, scoreAnswer } from "./lib/scoring";
+import { callersKey, openKey } from "./lib/vault";
 
 // Two ways to test a trained model harder than the trainer did. A customer's own
 // check becomes a gate. A rented model's score is only for comparison.
@@ -30,9 +31,8 @@ export const list = query({
       firstAnswer(ctx, run),
     ]);
     return {
-      checks,
+      checks: checks.map(({ _id, kind, name, status, score, tests, offline, error }) => ({ _id, kind, name, status, score, tests, offline, error })),
       graders: featureState(actor.workspace, "checks"),
-      rented: featureState(actor.workspace, "rented"),
       hasAnswers: answer !== null,
       lastCode: last?.code ?? null,
     };
@@ -45,7 +45,7 @@ const firstAnswer = (ctx: QueryCtx, run: Doc<"runs">) =>
     .withIndex("by_run_and_attempt_and_item", (q) => q.eq("runId", run._id).eq("attempt", run.job?.attempt ?? 0))
     .first();
 
-async function start(ctx: MutationCtx, actor: Actor, run: Doc<"runs">, check: Pick<Doc<"checks">, "kind" | "name" | "code" | "minimum">) {
+async function start(ctx: MutationCtx, actor: Actor, run: Doc<"runs">, check: Pick<Doc<"checks">, "kind" | "name" | "code" | "minimum" | "partnerKey">) {
   if (run.status !== "evaluated") throw new ConvexError("Only a run that is waiting for a decision can be checked.");
   const id = await ctx.db.insert("checks", {
     workspaceId: actor.workspace._id,
@@ -91,32 +91,35 @@ export const grade = mutation({
 });
 
 export const compare = mutation({
-  args: { runId: v.id("runs"), model: v.string() },
-  handler: async (ctx, { runId, model }) => {
+  args: { runId: v.id("runs"), model: v.string(), browser: v.optional(v.string()) },
+  handler: async (ctx, { runId, model, browser }) => {
     const actor = await requireActor(ctx, "admin");
     const run = await getOwned(ctx, actor, runId);
     if (!/^[\w./-]{1,128}$/.test(model)) throw new ConvexError("Choose a model.");
-    await spend(ctx, actor.workspace, "rented");
-    const id = await start(ctx, actor, run, { kind: "rented", name: model });
+    const partnerKey = await spendOwn(ctx, actor.workspace, await callersKey(ctx, actor.workspace, browser));
+    const id = await start(ctx, actor, run, { kind: "rented", name: model, partnerKey });
     await ctx.scheduler.runAfter(0, internal.checks.runCompare, { id });
   },
 });
 
-export const allowed = internalQuery({
-  args: { feature: v.union(v.literal("rented"), v.literal("hosting")) },
-  handler: async (ctx, { feature }) => {
+/** The Hedra key an admin is about to use. Only its id: an action opens it. */
+export const payer = internalQuery({
+  args: { browser: v.optional(v.string()) },
+  handler: async (ctx, { browser }) => {
     const { workspace } = await requireActor(ctx, "admin");
-    requireFeature(workspace, feature);
+    const key = await callersKey(ctx, workspace, browser);
+    if (!key) throw new ConvexError(NEEDS_KEY);
+    return key._id;
   },
 });
 
 /** Models to compare with, and the most the comparison would cost. */
 export const models = action({
-  args: {},
-  handler: async (ctx): Promise<{ id: string; input: number; output: number }[]> => {
-    await ctx.runQuery(internal.checks.allowed, { feature: "rented" });
+  args: { browser: v.optional(v.string()) },
+  handler: async (ctx, { browser }): Promise<{ id: string; input: number; output: number }[]> => {
+    const payer: Id<"partnerKeys"> = await ctx.runQuery(internal.checks.payer, { browser });
     try {
-      return (await chatModels()).sort((a, b) => a.output - b.output);
+      return (await chatModels(await openKey(ctx, payer))).sort((a, b) => a.output - b.output);
     } catch (error) {
       throw new ConvexError(reason(error));
     }
@@ -168,15 +171,16 @@ export const runCompare = internalAction({
   args: { id: v.id("checks") },
   handler: async (ctx, { id }) => {
     const job = await ctx.runQuery(internal.checks.work, { id });
-    if (!job) return;
+    if (!job?.check.partnerKey) return;
     try {
+      const key = await openKey(ctx, job.check.partnerKey);
       const scores: number[] = [];
       const queue = [...job.rows];
       let broken = false;
       const worker = async () => {
         for (let row = queue.shift(); row && !broken; row = queue.shift()) {
           try {
-            const { text } = await chat({
+            const { text } = await chat(key, {
               model: job.check.name,
               messages: [{ role: "user", content: row.question }],
               max_tokens: 4_096,

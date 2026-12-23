@@ -32,8 +32,7 @@ type Env = {
   readonly CONVEX_SITE_URL: string;
   readonly ASSEMBLYAI_API_KEY: string | undefined;
   readonly DAYTONA_API_KEY: string | undefined;
-  readonly HEDRA_API_KEY: string | undefined;
-  readonly HEDRA_ON: string | undefined;
+  readonly KEY_SECRET: string | undefined;
   readonly SAMPLE_ALLOWS: string | undefined;
   readonly SAMPLE_MODE: string | undefined;
   readonly SAMPLE_RESET: string | undefined;

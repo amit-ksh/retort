@@ -163,7 +163,7 @@ export function SystemMap() {
               <h3 className="font-display text-[clamp(1.375rem,2.2vw,1.875rem)] leading-tight font-semibold tracking-tight">{step.title}</h3>
               <p className="mt-1.5 text-[clamp(0.9375rem,1.3vw,1.0625rem)] leading-snug">{step.text}</p>
               <p className="mt-2 text-sm font-medium text-[#3d5157]">
-                Step {index + 1} of {steps.length}. {step.built === true ? "Built." : "Coming soon."}
+                Step {index + 1} of {steps.length}. {step.built === true ? "Built." : "Built, but not run with a real model yet."}
               </p>
             </div>
           </div>
@@ -179,7 +179,7 @@ export function SystemMap() {
       </div>
       <p className="mt-4 hidden flex-wrap gap-x-6 gap-y-2 text-ink-2 lg:flex">
         <span className="flex items-center gap-2"><i className="size-4 bg-jade-deep" /> Built and tested</span>
-        <span className="flex items-center gap-2"><i className="size-4 bg-deep-2 dark:outline-1 dark:outline-line-strong" /> Coming soon: written, but not run with a real model yet</span>
+        <span className="flex items-center gap-2"><i className="size-4 bg-deep-2 dark:outline-1 dark:outline-line-strong" /> Built, but not run with a real model yet</span>
       </p>
 
       {/* Small screens: the same story, top to bottom. */}
@@ -198,7 +198,7 @@ export function SystemMap() {
             </div>
             <h3 className="mt-4 font-display text-2xl leading-tight font-semibold tracking-tight">{s.title}</h3>
             <p className="mt-1.5 text-ink-2">{s.text}</p>
-            <p className="mt-2 text-sm font-medium text-ink-3">{s.built === true ? "Built" : "Coming soon"}</p>
+            <p className="mt-2 text-sm font-medium text-ink-3">{s.built === true ? "Built" : "Built, not run"}</p>
           </li>
         ))}
       </ol>

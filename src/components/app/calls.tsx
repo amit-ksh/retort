@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { ErrorNote } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/field";
+import { browserSecret } from "@/lib/browser";
 import { errorText } from "@/lib/utils";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -39,6 +40,7 @@ export function AddCall({ workflows }: { workflows: { _id: Id<"workflows">; name
         file: storageId,
         workflowId: String(form.get("workflow")) as Id<"workflows">,
         name: String(form.get("name")),
+        browser: browserSecret(),
       });
       if (wrong) setError(wrong);
       else setOpen(false);

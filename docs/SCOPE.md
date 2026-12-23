@@ -42,7 +42,7 @@ A team in a regulated business (insurance, banking, health) that:
 
 ## Built, but not run for real
 
-These are tested against a stand-in for Hedra only, because our Hedra account has no credit. The app shows them as "Coming soon", and the server refuses them until `HEDRA_ON` is `true`.
+These are open to anyone who adds their own Hedra key under **Connect**. We have tested them against a stand-in for Hedra only, because our Hedra account has no credit. What has run against the real Hedra is the check that refuses a wrong key.
 
 - Comparing an owned model with a large rented one on the same held-back questions
 - Hosting an approved model on a rented GPU, with an end time, a stop after 15 quiet minutes, and a stop when it is retired

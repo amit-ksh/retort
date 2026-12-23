@@ -4,6 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { isTest } from "./datasets";
 import { closeAll } from "./hosting";
+import { clearLater } from "./vault";
 import { BANK, BANK_LATENCY_MS, BANK_MISSES, BANK_MODEL, BANK_START, bankPrompt } from "./lib/bank";
 import { sha256 } from "./lib/crypto";
 import { runPasses } from "./lib/gates";
@@ -106,6 +107,7 @@ export const reset = internalMutation({
         .withIndex("by_workspace_and_slug", (q) => q.eq("workspaceId", old._id))
         .take(100);
       for (const workflow of workflows) await closeAll(ctx, workflow._id); // A rented GPU costs money.
+      await clearLater(ctx, old._id); // After those GPUs are stopped, which needs the keys.
       await ctx.db.patch(old._id, { slug: `sample-until-${Date.now()}` });
       await ctx.scheduler.runAfter(0, internal.seed.sweep, { workspaceId: old._id });
     }

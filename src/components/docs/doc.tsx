@@ -52,7 +52,7 @@ export function Part({ title, lede, children }: { title: string; lede?: ReactNod
   );
 }
 
-/** "untried" is coming soon: written and tested against a stand-in, but has not run for real. */
+/** "untried" is written and tested against a stand-in, but has not run for real. */
 export type Built = boolean | "untried";
 
 export function State({ built, className }: { built: Built; className?: string }) {
@@ -65,7 +65,7 @@ export function State({ built, className }: { built: Built; className?: string }
       )}
     >
       <i className={cn("size-3", built === true ? "bg-owned" : built ? "border-2 border-owned" : "border-2 border-line-strong")} />
-      {built === true ? "Built" : built ? "Coming soon" : "Planned"}
+      {built === true ? "Built" : built ? "Built, not run" : "Planned"}
     </span>
   );
 }

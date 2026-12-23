@@ -10,6 +10,8 @@ import schema from "./schema";
 const modules = import.meta.glob("./**/*.ts");
 const KEY = `rt_${"ab".repeat(24)}`;
 const TRAINER = `rt_${"cd".repeat(24)}`;
+const HEDRA = "hedra-key-of-company-a";
+const BALANCE = { body: { balance: 12.5, spent: null, currency: "USD" } };
 
 type Reply = { status?: number; body: unknown };
 type Seen = { method: string; url: string; body: string; auth: string | null };
@@ -20,6 +22,7 @@ function fakePartners(reply: (call: Seen) => Reply | undefined) {
   vi.stubGlobal("fetch", async (url: string | URL, init: RequestInit = {}) => {
     const body = typeof init.body === "string" ? init.body : "";
     const call = { method: init.method ?? "GET", url: String(url), body, auth: new Headers(init.headers).get("Authorization") };
+    if (call.url === "https://api.hedra.com/v3/balance") return Response.json(BALANCE.body);
     seen.push(call);
     const answer = reply(call);
     if (!answer) throw new Error(`No fake for ${call.method} ${call.url}`);
@@ -80,7 +83,9 @@ async function setup() {
     });
   }
   const { a, workflowId } = ids;
-  return { t, as, post, settle, evaluatedRun, a, workflowId };
+  /** Hedra keys are the customer's own, so a test adds one the way a person does. */
+  const connect = () => as("org_a", "admin").action(api.vault.save, { key: HEDRA });
+  return { t, as, post, settle, evaluatedRun, connect, a, workflowId };
 }
 
 const hedraReply = (content: string) => ({
@@ -94,9 +99,9 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv("SAMPLE_MODE", "");
   vi.stubEnv("SAMPLE_ALLOWS", "");
-  vi.stubEnv("HEDRA_ON", "true");
+  vi.stubEnv("KEY_SECRET", "s".repeat(64));
   vi.stubEnv("WORKOS_CLIENT_ID", "client_test");
-  for (const key of ["ASSEMBLYAI_API_KEY", "DAYTONA_API_KEY", "HEDRA_API_KEY"]) vi.stubEnv(key, "");
+  for (const key of ["ASSEMBLYAI_API_KEY", "DAYTONA_API_KEY"]) vi.stubEnv(key, "");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -108,53 +113,141 @@ afterEach(() => {
 
 describe("who may spend", () => {
   test("a feature is off without its key, and in the public sample unless it is named", async () => {
-    const { t, as, evaluatedRun } = await setup();
-    const runId = await evaluatedRun();
+    const { t, as } = await setup();
     const admin = as("org_a", "admin");
-    await expect(admin.mutation(api.checks.compare, { runId, model: "big" })).rejects.toThrow("HEDRA_API_KEY, which is not set");
-    vi.stubEnv("HEDRA_API_KEY", "k");
-    expect(await admin.query(api.workspace.partners, {})).toEqual({ calls: "no key", checks: "no key", rented: "ready", hosting: "ready" });
-    await expect(as("org_a", "reviewer").mutation(api.checks.compare, { runId, model: "big" })).rejects.toThrow("admin role");
-    await expect(as("org_b", "admin").mutation(api.checks.compare, { runId, model: "big" })).rejects.toThrow("Not found");
-    await expect(as("org_b", "admin").query(api.checks.list, { runId })).rejects.toThrow("Not found");
-
+    vi.stubEnv("DAYTONA_API_KEY", "k");
+    expect(await admin.query(api.workspace.partners, {})).toEqual({ calls: "no key", checks: "ready" });
     await t.mutation(internal.seed.run, {});
     vi.stubEnv("SAMPLE_MODE", "true");
-    const real = (await t.query(api.runs.list, {})).find((r) => r.name === "bank-questions-v1-sft-1")!;
-    await expect(t.mutation(api.checks.compare, { runId: real._id, model: "big" })).rejects.toThrow("switched off in the public sample");
-    await expect(t.action(api.hosting.offers, {})).rejects.toThrow("switched off in the public sample");
-    vi.stubEnv("SAMPLE_ALLOWS", "calls, rented");
-    expect(await t.query(api.workspace.partners, {})).toMatchObject({ rented: "ready", hosting: "off in the sample" });
-  });
-
-  test("the Hedra features stay closed until they are opened, even with a key", async () => {
-    const { t, as, evaluatedRun } = await setup();
-    const runId = await evaluatedRun();
-    const admin = as("org_a", "admin");
-    const fetched = vi.fn();
-    vi.stubGlobal("fetch", fetched);
-    vi.stubEnv("HEDRA_API_KEY", "k");
-    vi.stubEnv("HEDRA_ON", "");
-    vi.stubEnv("SAMPLE_ALLOWS", "calls,checks,rented,hosting");
-    expect(await admin.query(api.workspace.partners, {})).toMatchObject({ rented: "coming soon", hosting: "coming soon" });
-    await expect(admin.mutation(api.checks.compare, { runId, model: "big" })).rejects.toThrow("coming soon");
-    await expect(admin.action(api.checks.models, {})).rejects.toThrow("coming soon");
-    await expect(admin.action(api.hosting.offers, {})).rejects.toThrow("coming soon");
-    await t.mutation(internal.seed.run, {});
-    vi.stubEnv("SAMPLE_MODE", "true");
-    expect(await t.query(api.workspace.partners, {})).toMatchObject({ rented: "coming soon", hosting: "coming soon" });
-    expect(fetched).not.toHaveBeenCalled();
+    expect(await t.query(api.workspace.partners, {})).toEqual({ calls: "no key", checks: "off in the sample" });
+    await expect(t.mutation(api.calls.uploadUrl, {})).rejects.toThrow("ASSEMBLYAI_API_KEY, which is not set");
+    vi.stubEnv("SAMPLE_ALLOWS", "calls, checks");
+    expect(await t.query(api.workspace.partners, {})).toMatchObject({ checks: "ready" });
   });
 
   test("the sample has a daily allowance", async () => {
     const { t } = await setup();
     await t.mutation(internal.seed.run, {});
     vi.stubEnv("SAMPLE_MODE", "true");
-    vi.stubEnv("SAMPLE_ALLOWS", "rented");
-    vi.stubEnv("HEDRA_API_KEY", "k");
+    vi.stubEnv("SAMPLE_ALLOWS", "checks");
+    vi.stubEnv("DAYTONA_API_KEY", "k");
     const { _id: runId } = (await t.query(api.runs.list, {})).find((r) => r.name === "bank-questions-v1-sft-1")!;
-    for (let i = 0; i < 20; i++) await t.mutation(api.checks.compare, { runId, model: "big" });
-    await expect(t.mutation(api.checks.compare, { runId, model: "big" })).rejects.toThrow("today's allowance");
+    const code = "def grade(q, a, b):\n    return 1";
+    for (let i = 0; i < 20; i++) await t.mutation(api.checks.grade, { runId, name: `c${i}`, code, minimum: 0.5 });
+    await expect(t.mutation(api.checks.grade, { runId, name: "one more", code, minimum: 0.5 })).rejects.toThrow("today's allowance");
+  });
+});
+
+describe("a customer's own Hedra key", () => {
+  const ANN = "a".repeat(64);
+  const BOB = "b".repeat(64);
+  const stored = (t: Awaited<ReturnType<typeof setup>>["t"]) => t.run((ctx) => ctx.db.query("partnerKeys").collect());
+
+  test("opens the Hedra features for that team only", async () => {
+    fakePartners(() => PRICES);
+    const { as, evaluatedRun, connect } = await setup();
+    const runId = await evaluatedRun();
+    const admin = as("org_a", "admin");
+    await expect(admin.mutation(api.checks.compare, { runId, model: "big" })).rejects.toThrow("Add your Hedra key first");
+    await expect(admin.action(api.hosting.offers, {})).rejects.toThrow("Add your Hedra key first");
+    await expect(as("org_a", "reviewer").action(api.vault.save, { key: HEDRA })).rejects.toThrow("admin role");
+    expect(await connect()).toEqual({ usd: 12.5 });
+    expect(await as("org_a", "viewer").query(api.vault.mine, {})).toMatchObject({ canChange: false, key: { ending: "ny-a" } });
+    expect(await admin.action(api.checks.models, {})).toHaveLength(1);
+    await expect(as("org_a", "reviewer").mutation(api.checks.compare, { runId, model: "big" })).rejects.toThrow("admin role");
+    // Another company has no key, and cannot reach this one's run.
+    expect((await as("org_b", "admin").query(api.vault.mine, {})).key).toBeNull();
+    await expect(as("org_b", "admin").action(api.checks.models, {})).rejects.toThrow("Add your Hedra key first");
+    await expect(as("org_b", "admin").mutation(api.checks.compare, { runId, model: "big" })).rejects.toThrow("Not found");
+  });
+
+  test("is stored encrypted, returned to nobody, and opens only where it was saved", async () => {
+    fakePartners(() => PRICES);
+    const { t, as, connect } = await setup();
+    await connect();
+    const [row] = await stored(t);
+    const seen = JSON.stringify([row, await as("org_a", "admin").query(api.vault.mine, {}), await as("org_a", "admin").query(api.workspace.auditLog, {})]);
+    expect(seen).not.toContain(HEDRA);
+    expect(seen).not.toContain(btoa(HEDRA));
+    const { unseal } = await import("./lib/vault");
+    expect(await unseal(row)).toBe(HEDRA);
+    await expect(unseal({ ...row, owner: "someone else" })).rejects.toThrow();
+    vi.stubEnv("KEY_SECRET", "t".repeat(64));
+    await expect(as("org_a", "admin").action(api.checks.models, {})).rejects.toThrow("can no longer be opened");
+    vi.stubEnv("KEY_SECRET", "");
+    expect(await as("org_a", "admin").query(api.vault.mine, {})).toMatchObject({ available: false, key: null });
+    await expect(connect()).rejects.toThrow("KEY_SECRET is not set");
+  });
+
+  test("is refused when Hedra does not know it, and then nothing is stored", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ error: { code: "UNAUTHENTICATED" } }, { status: 401 }));
+    const { t, connect, as } = await setup();
+    await expect(connect()).rejects.toThrow("Hedra did not accept the key.");
+    await expect(as("org_a", "admin").action(api.vault.save, { key: "short" })).rejects.toThrow("does not look like");
+    expect(await stored(t)).toEqual([]);
+  });
+
+  test("in the public sample, belongs to one browser", async () => {
+    const seen = fakePartners(({ url }) => (url.includes("/models") ? PRICES : hedraReply("from the rental")));
+    const { t } = await setup();
+    await t.mutation(internal.seed.run, {});
+    vi.stubEnv("SAMPLE_MODE", "true");
+    await expect(t.action(api.vault.save, { key: HEDRA })).rejects.toThrow("could not be recognised");
+    await t.action(api.vault.save, { key: HEDRA, browser: ANN });
+    expect((await t.query(api.vault.mine, { browser: ANN })).key).toMatchObject({ ending: "ny-a" });
+    for (const browser of [undefined, BOB]) {
+      expect((await t.query(api.vault.mine, { browser })).key).toBeNull();
+      await expect(t.action(api.checks.models, { browser })).rejects.toThrow("Add your Hedra key first");
+      await t.mutation(api.vault.remove, { browser });
+    }
+    const { _id: runId } = (await t.query(api.runs.list, {})).find((r) => r.name === "bank-questions-v1-sft-1")!;
+    await expect(t.mutation(api.checks.compare, { runId, model: "big", browser: BOB })).rejects.toThrow("Add your Hedra key first");
+    await t.mutation(api.checks.compare, { runId, model: "big", browser: ANN });
+    // What everyone can read says nothing about who pays.
+    const open = JSON.stringify([await t.query(api.checks.list, { runId }), await t.query(api.workspace.listKeys, {})]);
+    expect(open).not.toMatch(/partnerKey|owner/);
+
+    // The gateway follows the same rule: a key made in Bob's browser cannot spend Ann's credit.
+    const ask = (key: string) =>
+      t.fetch("/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ model: "claims-triage", messages: [{ role: "user", content: "Hail" }] }),
+      });
+    const make = (browser: string) => t.action(api.workspace.createKey, { name: "k", kind: "app", browser });
+    seen.length = 0;
+    expect((await ask(await make(BOB))).status).toBe(409);
+    expect(seen).toEqual([]);
+    const res = await ask(await make(ANN));
+    expect([res.status, res.headers.get("X-Retort-Route")]).toEqual([200, "rented"]);
+    expect(seen[0].auth).toBe(`Key ${HEDRA}`);
+
+    await t.mutation(api.vault.remove, { browser: ANN });
+    expect(await stored(t)).toEqual([]);
+  });
+
+  test("the nightly reset deletes keys after the GPUs they pay for are stopped", async () => {
+    const seen = fakePartners(() => ({ body: { id: "s", status: "stopping", billing: { usd_per_hour: 1 } } }));
+    const { t, settle } = await setup();
+    await t.mutation(internal.seed.run, {});
+    vi.stubEnv("SAMPLE_MODE", "true");
+    vi.stubEnv("SAMPLE_RESET", "true");
+    await t.action(api.vault.save, { key: HEDRA, browser: ANN });
+    const { _id: runId } = (await t.query(api.runs.list, {}))[0];
+    await t.run(async (ctx) => {
+      const run = (await ctx.db.get(runId))!;
+      const partnerKey = (await ctx.db.query("partnerKeys").first())!._id;
+      await ctx.db.insert("hosts", {
+        workspaceId: run.workspaceId, workflowId: run.workflowId, runId, partnerKey, status: "ready", gpu: "g", usdPerHour: 1, hours: 2,
+        sandbox: "sandbox_9", createdBy: "x", createdAt: Date.now(),
+      });
+    });
+    await t.mutation(internal.seed.reset, {});
+    expect((await t.query(api.vault.mine, { browser: ANN })).key).toBeNull(); // Gone from the new sample at once
+    await settle();
+    expect(seen.find((c) => c.url.endsWith("/sandboxes/sandbox_9/stop"))?.auth).toBe(`Key ${HEDRA}`);
+    for (let i = 0; i < 5; i++) await settle();
+    expect(await stored(t)).toEqual([]);
   });
 });
 
@@ -209,14 +302,14 @@ describe("phone calls", () => {
 
   test("get a first answer from the rented model when Hedra is connected", async () => {
     vi.stubEnv("ASSEMBLYAI_API_KEY", "aai");
-    vi.stubEnv("HEDRA_API_KEY", "k");
     const seen = fakePartners(({ method, url }) => {
       if (url.includes("hedra")) return hedraReply("Queue: Motor");
       if (url.endsWith("/upload")) return { body: { upload_url: "https://cdn/x" } };
       return { body: method === "GET" ? { status: "completed", text: "My car was hit." } : { id: "tr_1" } };
     });
-    const { t, as, settle, workflowId, evaluatedRun } = await setup();
+    const { t, as, settle, workflowId, evaluatedRun, connect } = await setup();
     await evaluatedRun();
+    await connect();
     await as("org_a", "reviewer").mutation(api.calls.add, { file: await recording(t), workflowId, name: "x" });
     await settle();
     const trace = await t.run((ctx) => ctx.db.query("traces").order("desc").first());
@@ -318,9 +411,9 @@ describe("a customer's own check", () => {
 
 describe("comparing with a rented model", () => {
   test("asks it the held-back questions and scores them the trainer's way", async () => {
-    vi.stubEnv("HEDRA_API_KEY", "k");
     const seen = fakePartners(({ url, body }) => (url.includes("/models") ? PRICES : hedraReply(body.includes("q3") ? "no" : " YES ")));
-    const { as, settle, evaluatedRun } = await setup();
+    const { as, settle, evaluatedRun, connect } = await setup();
+    await connect();
     const runId = await evaluatedRun();
     const admin = as("org_a", "admin");
     expect(await admin.action(api.checks.models, {})).toEqual([{ id: "big", input: 2, output: 10 }]);
@@ -333,9 +426,9 @@ describe("comparing with a rented model", () => {
   });
 
   test("an empty wallet stops it at once, with a clear reason", async () => {
-    vi.stubEnv("HEDRA_API_KEY", "k");
     fakePartners(() => ({ status: 402, body: { error: { code: "INSUFFICIENT_BALANCE" } } }));
-    const { as, settle, evaluatedRun } = await setup();
+    const { as, settle, evaluatedRun, connect } = await setup();
+    await connect();
     const runId = await evaluatedRun();
     const admin = as("org_a", "admin");
     await admin.mutation(api.checks.compare, { runId, model: "big" });
@@ -351,7 +444,6 @@ describe("hosting and the gateway", () => {
   const ask = { model: "claims", messages: [{ role: "system", content: "Be brief." }, { role: "user", content: "Mail jo@example.com" }] };
 
   async function hosted(ownedReply: () => Reply) {
-    vi.stubEnv("HEDRA_API_KEY", "k");
     let stopped = false;
     const seen = fakePartners(({ method, url }) => {
       if (url.startsWith("https://gpu.test")) return ownedReply();
@@ -365,9 +457,11 @@ describe("hosting and the gateway", () => {
       return stopped ? box({ status: "ended" }) : box({ status: "active", internet_url: "https://gpu.test", instances: [{ ready_at: "2026-12-23T00:00:00Z" }] });
     });
     const s = await setup();
+    await s.connect();
+    const partnerKey = (await s.t.run((ctx) => ctx.db.query("partnerKeys").first()))!._id;
     const adapter = await s.t.run((ctx) => ctx.storage.store(new Blob(["zip"])));
     const runId = await s.evaluatedRun({ adapter, status: "promoted", result: { untrained: 0, tests: 10, weights: `x sha256:${"a".repeat(64)}` } });
-    return { ...s, seen, runId };
+    return { ...s, seen, runId, partnerKey };
   }
   const rows = (s: { t: Awaited<ReturnType<typeof setup>>["t"] }) => s.t.run((ctx) => ctx.db.query("hosts").collect());
   const start = (runId: Id<"runs">) => ({ runId, gpu: "rtx4090", hours: 2, usdPerHour: 0.89 });
@@ -397,7 +491,7 @@ describe("hosting and the gateway", () => {
   test("a sandbox is asked for with an end time and a password, and is watched", async () => {
     const s = await hosted(() => hedraReply("x"));
     await s.t.run((ctx) => ctx.db.insert("hosts", {
-      workspaceId: s.a, workflowId: s.workflowId, runId: s.runId, status: "starting", gpu: "rtx4090", usdPerHour: 0.89, hours: 2,
+      workspaceId: s.a, workflowId: s.workflowId, runId: s.runId, partnerKey: s.partnerKey, status: "starting", gpu: "rtx4090", usdPerHour: 0.89, hours: 2,
       sandbox: "sandbox_1", createdBy: "x", createdAt: Date.now(),
     }));
     const [{ _id: id }] = await rows(s);
@@ -407,6 +501,7 @@ describe("hosting and the gateway", () => {
     await s.settle();
     expect(s.seen.some((c) => c.url.endsWith("/sandboxes/sandbox_1/stop"))).toBe(true);
     expect(await rows(s)).toMatchObject([{ status: "stopped" }]);
+    expect(s.seen.every((c) => c.auth === `Key ${HEDRA}`)).toBe(true);
     // The password never reaches the browser or the database.
     const { serverKey } = await import("./hosting");
     expect(JSON.stringify([await rows(s), await s.as("org_a", "admin").query(api.hosting.list, {})])).not.toContain(await serverKey(id));
@@ -427,6 +522,19 @@ describe("hosting and the gateway", () => {
     const trace = await s.t.run((ctx) => ctx.db.query("traces").order("desc").first());
     expect(trace).toMatchObject({ externalId: reply.id, route: "owned", input: "Be brief.\n\nMail [email]", output: "from ours" });
     expect(await s.t.run((ctx) => ctx.db.query("dailyUsage").first())).toMatchObject({ owned: 1, rented: 0 });
+  });
+
+  test("removing the key stops the GPU it pays for, and only then deletes the key", async () => {
+    const s = await hosted(() => hedraReply("x"));
+    await launch(s);
+    await s.as("org_a", "admin").mutation(api.vault.remove, {});
+    expect(await rows(s)).toMatchObject([{ status: "stopped" }]);
+    expect((await s.as("org_a", "viewer").query(api.vault.mine, {})).key).toBeNull();
+    expect((await s.post("/v1/chat/completions", ask)).status).toBe(409);
+    await s.settle();
+    expect(s.seen.some((c) => c.url.endsWith("/sandboxes/sandbox_1/stop"))).toBe(true);
+    for (let i = 0; i < 5; i++) await s.settle();
+    expect(await s.t.run((ctx) => ctx.db.query("partnerKeys").first())).toBeNull();
   });
 
   test("the rented model steps in when ours fails", async () => {
