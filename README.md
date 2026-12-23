@@ -37,7 +37,7 @@ The pictures show the public sample workspace. Its bank questions run is real, a
 You can [step through this map](https://hidden-otter-205.convex.site/architecture) one connection at a time. The same system as a diagram:
 
 ```mermaid
-flowchart LR
+flowchart TB
   app["Your app"] -->|"answers, after the fact"| ingest
   phone["Phone calls"] --> aai["AssemblyAI<br/>removes names and numbers"] --> ingest
   sentry["Sentry alerts"] --> ingest

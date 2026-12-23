@@ -59,12 +59,12 @@ Shadow is planned. Serving is built but not run. Promoting records the approved 
 
 ```mermaid
 stateDiagram-v2
-  direction LR
   [*] --> Draft
   Draft --> Queued: admin presses Train
   Queued --> Training: a trainer claims it
   Training --> Training: silent for ten minutes, another trainer takes over
   Training --> Failed: error
+  Failed --> Queued: started again
   Training --> Evaluated: scores posted
   Evaluated --> Promoted: every gate passed
   Promoted --> Retired: admin retires it

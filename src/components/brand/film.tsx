@@ -3,6 +3,9 @@
 import { Play } from "lucide-react";
 import { useRef, useState } from "react";
 
+const FILE = "/video/retort-launch.mp4";
+const ON_GITHUB = `https://raw.githubusercontent.com/amit-ksh/retort/main/public${FILE}`;
+
 /** The launch film. Nothing but its picture loads until someone presses play. */
 export function Film() {
   const video = useRef<HTMLVideoElement>(null);
@@ -12,7 +15,6 @@ export function Film() {
       <div className="relative overflow-hidden pix bg-deep [--p:8px]">
         <video
           ref={video}
-          src="/video/retort-launch.mp4"
           poster="/video/retort-launch.webp"
           width={1440}
           height={810}
@@ -22,7 +24,11 @@ export function Film() {
           onPlay={() => setStarted(true)}
           aria-label="Retort launch film. The narration is also written on screen."
           className="block aspect-video h-auto w-full"
-        />
+        >
+          {/* GitHub carries the traffic. If it cannot, the browser moves on to our own copy. */}
+          <source src={ON_GITHUB} type="video/mp4" />
+          <source src={FILE} type="video/mp4" />
+        </video>
         {!started && (
           <button
             type="button"

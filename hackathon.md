@@ -13,7 +13,7 @@
 - **Auth:** WorkOS, verified by Convex; off on the live site, which shows the sample workspace
 - **AI models:** Qwen/Qwen3-0.6B, fine-tuned with LoRA by `trainer/`
 - **Started:** 2026-12-23T07:34:27Z
-- **Last updated:** 2026-12-23T18:09:14Z
+- **Last updated:** 2026-12-23T18:24:24Z
 
 ## Partner evidence
 
@@ -144,3 +144,10 @@ only in the browser that added it, and the nightly reset deletes it
 (`convex/vault.ts`, `convex/lib/vault.ts`). A made-up key was refused by the real
 Hedra, locally and on the live site. The features behind the key are still tested
 only against a stand-in. 42 backend tests in total.
+
+### 2026-12-23 - 847c137
+Made the repository public, after checking every version of every file for keys and
+personal details. The README now shows the film, the screens and the architecture,
+and `docs/ARCHITECTURE.md` has diagrams of a training run and the gateway. The
+landing page plays the film from this repository, and from Convex if GitHub does
+not answer (`src/components/brand/film.tsx`).
