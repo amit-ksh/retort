@@ -9,11 +9,11 @@
 - **Convex deployment:** https://hidden-otter-205.convex.cloud
 - **Components:** @convex-dev/rate-limiter, @convex-dev/static-hosting
 - **Partner stack:** convex, sentry, workos
-- **Convex features:** schema, tables, indexes, queries, mutations, actions, internal functions, HTTP actions, realtime queries, paginated queries
+- **Convex features:** schema, tables, indexes, queries, mutations, actions, internal functions, HTTP actions, crons, scheduled functions, realtime queries, paginated queries
 - **Auth:** WorkOS, verified by Convex; off on the live site, which shows the sample workspace
 - **AI models:** Qwen/Qwen3-0.6B, fine-tuned with LoRA by `trainer/`
 - **Started:** 2026-12-23T07:34:27Z
-- **Last updated:** 2026-12-23T13:30:00Z
+- **Last updated:** 2026-12-23T14:44:47Z
 
 ## Partner evidence
 
@@ -92,3 +92,11 @@ pages are built as static files, and a catch-all HTTP route finds them
 (`convex/http.ts`, `convex/convex.config.ts`, `scripts/site.mjs`). The live site
 opens the invented sample workspace. Sign-in is off there because it needs a
 server, and the real training run is not shown there: it ran on a local backend.
+
+### 2026-12-23 - 55b9d1f
+Copied the real training run to the live sample workspace, where a note tells it
+apart from the invented runs. The 500 questions rebuild a dataset with the same
+fingerprint as the one that was trained on (`convex/lib/bank.ts`,
+`convex/seed.ts`). Visitors can change the sample, so a daily cron starts it over:
+a new workspace takes its place, and scheduled functions delete the old one in
+steps. Two new tests cover this, 19 in all (`convex/crons.ts`).
