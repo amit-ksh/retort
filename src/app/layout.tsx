@@ -7,6 +7,8 @@ const sans = Funnel_Sans({ subsets: ["latin"], variable: "--next-sans" });
 const martian = Martian_Mono({ subsets: ["latin"], axes: ["wdth"], variable: "--next-martian" });
 
 export const metadata: Metadata = {
+  // The static site and the API share an address. Elsewhere Next.js works it out.
+  metadataBase: process.env.STATIC_SITE === "true" ? new URL(process.env.NEXT_PUBLIC_CONVEX_SITE_URL!) : undefined,
   title: { default: "Retort: turn rented AI into a model you own", template: "%s · Retort" },
   description:
     "Retort turns production traces and human corrections into training sets, and checks a small open-weight model against the one you rent before it takes traffic.",

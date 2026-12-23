@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@convex-dev/rate-limiter": "^0.5.0",
+    "@convex-dev/static-hosting": "^0.2.2",
     "@workos-inc/authkit-nextjs": "^4.7.0",
     "@workos-inc/node": "^12.6.0",
     "class-variance-authority": "^0.7.1",

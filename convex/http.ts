@@ -1,6 +1,6 @@
 import { httpRouter } from "convex/server";
 import type { z } from "zod";
-import { internal } from "./_generated/api";
+import { components, internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import {
   claimBody,
@@ -196,6 +196,44 @@ http.route({
       title,
     });
     return json(202, { matched });
+  }),
+});
+
+// The website. Next.js writes the page /app/runs as /app/runs.html, which the
+// component's own route does not look for. The exact routes above win over this.
+http.route({
+  pathPrefix: "/",
+  method: "GET",
+  handler: httpAction(async (ctx, req) => {
+    let path: string;
+    try {
+      path = decodeURIComponent(new URL(req.url).pathname);
+    } catch {
+      return json(400, { error: "Bad address." });
+    }
+    const find = (file: string) =>
+      ctx.runQuery(components.staticHosting.lib.resolveAssetForHttp, { path: file, spaFallback: false });
+
+    if (path === "/") path = "/index.html";
+    else if (!/\.[^/]+$/.test(path)) path = `${path.replace(/\/$/, "")}.html`;
+    const page = await find(path);
+    const file = page ?? (await find("/404.html"));
+    if (!file?.storageUrl) return json(404, { error: "Not found." });
+
+    const headers: Record<string, string> = {
+      "Content-Type": file.contentType,
+      // Next.js names these files after their contents, so they never change.
+      "Cache-Control": path.startsWith("/_next/static/") && page ? "public, max-age=31536000, immutable" : "no-cache",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+    };
+    if (file.etag) headers.ETag = file.etag;
+    if (page && file.etag && req.headers.get("If-None-Match") === file.etag) {
+      return new Response(null, { status: 304, headers });
+    }
+    const stored = await fetch(file.storageUrl);
+    if (!stored.ok) return json(502, { error: "This page could not be read. Try again." });
+    return new Response(stored.body, { status: page ? 200 : 404, headers });
   }),
 });
 

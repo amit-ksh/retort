@@ -177,7 +177,7 @@ Bodies are JSON, at most 128 KB. `/v1` routes take `Authorization: Bearer rt_…
 
 ## 12. Build order
 
-1. Deploy. The first real model and score are done, on a processor
+1. Sign-in on the live site. The first real model and the first deployment are done
 2. Retraining when enough new corrections arrive, and one-click rollback
 3. Daytona graders
 4. Gateway with fallback, then shadow traffic

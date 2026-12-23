@@ -1,6 +1,7 @@
 import { defineApp } from "convex/server";
 import { v } from "convex/values";
 import rateLimiter from "@convex-dev/rate-limiter/convex.config.js";
+import staticHosting from "@convex-dev/static-hosting/convex.config.js";
 
 // Everything is optional, so the sample workspace runs with no accounts at all.
 const app = defineApp({
@@ -14,5 +15,6 @@ const app = defineApp({
   },
 });
 app.use(rateLimiter);
+app.use(staticHosting); // holds the website; http.ts serves it
 
 export default app;

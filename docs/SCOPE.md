@@ -35,6 +35,7 @@ A team in a regulated business (insurance, banking, health) that:
 - Source check: a model's answers cannot train anything until an admin clears it
 - Training from the Runs page, on any machine that runs `trainer/`. The first real run took Qwen3-0.6B from 29 to 90 right out of 100 held-back bank questions, on a laptop processor
 - Rate limits per workspace, and separate keys for apps and trainers
+- A live site: Convex serves the pages and the API from one address (`scripts/site.mjs`)
 - Landing page with original dithered artwork, design system, animated logo, light and dark themes
 
 ## What is not built
@@ -65,7 +66,7 @@ Hedra does describe sovereign deployment, through its sales team.
 
 ## Order of work
 
-1. Deploy Convex and the site
+1. Sign-in on the live site, which is static and shows the sample workspace only
 2. A run on a GPU, against a large rented model
 3. Retraining on new corrections, and rollback
 4. Daytona graders

@@ -1,5 +1,7 @@
 # Retort
 
+**Try it:** https://hidden-otter-205.convex.site (sample workspace, invented data)
+
 Turn rented AI into a model you own. Retort turns production traces and human corrections into training sets, then checks a small open-weight model against the rented one before it takes traffic.
 
 ## Run it
@@ -65,6 +67,19 @@ You need Python 3.11 or newer. An NVIDIA GPU is much faster, but the processor w
 The weights and every test answer are saved in `trainer/out/`. They are not uploaded.
 
 To try it on real questions, download [Banking77](https://huggingface.co/datasets/PolyAI/banking77) (PolyAI, CC BY 4.0), set `RETORT_APP_KEY` to an app key, and run `python trainer/banking77.py <folder with train.parquet>`. Our run took Qwen3-0.6B from 29 to 90 right out of 100 held-back questions. That compares the small model with itself before training, not with a large rented model.
+
+## Put it online
+
+Convex serves the website and the API from one address, so no other host is needed. With a Convex cloud project and a production deployment:
+
+```bash
+npx convex env set --deployment <name> SAMPLE_MODE true
+npx convex env set --deployment <name> WORKOS_CLIENT_ID none
+node scripts/site.mjs <name>                      # builds, deploys and uploads
+npx convex run --deployment <name> seed:run       # once, adds the sample workspace
+```
+
+This version is static files, so sign-in is off: WorkOS sign-in uses the files ending in `.server.ts`, which need a Node.js host. With `SAMPLE_MODE` on, anyone with the link can change the sample workspace.
 
 ## Read next
 
