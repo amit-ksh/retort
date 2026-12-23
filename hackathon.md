@@ -104,7 +104,7 @@ fingerprint as the one that was trained on (`convex/lib/bank.ts`,
 a new workspace takes its place, and scheduled functions delete the old one in
 steps. Two new tests cover this, 19 in all (`convex/crons.ts`).
 
-### 2026-12-23 - working tree
+### 2026-12-23 - e02138a
 Phone calls can now become traces. AssemblyAI writes a recording down with names,
 phone numbers and emails replaced by labels, and Retort deletes the recording and
 asks AssemblyAI to delete its transcript. Tried with one made-up call: the name, phone number and
