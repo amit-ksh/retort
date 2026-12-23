@@ -110,7 +110,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="hidden items-center justify-between pl-2 lg:flex">
           <div className="min-w-0 leading-tight text-white">
             <p className="truncate font-medium">{overview?.workspace.name ?? "\u00a0"}</p>
-            <p className="text-sm">{overview?.workspace.isSample ? "Sample data" : (overview?.actor.name ?? "\u00a0")}</p>
+            <p className="text-sm">{overview?.workspace.isSample ? (overview.workspace.resets ? "Sample, resets nightly" : "Sample data") : (overview?.actor.name ?? "\u00a0")}</p>
           </div>
           <div className="flex shrink-0">
             <AccountButton />

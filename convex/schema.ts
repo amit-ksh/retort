@@ -174,7 +174,8 @@ export default defineSchema({
     .index("by_hash", ["hash"])
     .index("by_workspace", ["workspaceId"]),
 
-  // Append only. No function in this project patches or deletes these rows.
+  // Append only. Nothing patches these rows, and only the nightly reset of the
+  // sample workspace deletes any (convex/seed.ts).
   auditEvents: defineTable({
     workspaceId: v.id("workspaces"),
     actor: v.string(),

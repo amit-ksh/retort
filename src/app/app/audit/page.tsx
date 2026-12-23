@@ -47,12 +47,14 @@ function group(events: Doc<"auditEvents">[]) {
 
 export default function AuditPage() {
   const events = useQuery(api.workspace.auditLog);
+  const overview = useQuery(api.workspace.overview);
   if (!events) return <Loading />;
   const days = Map.groupBy(events, (e) => day.format(e.at));
   return (
     <>
       <PageTitle title="Who did what" scene="lake">
         Newest first. The app can add rows here, and cannot edit or delete them.
+        {overview?.workspace.resets && " This public sample starts over every night."}
       </PageTitle>
       {events.length === 0 ? (
         <Empty title="Nothing recorded yet" glyph="record" />

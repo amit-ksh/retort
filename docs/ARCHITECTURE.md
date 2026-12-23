@@ -168,6 +168,7 @@ Bodies are JSON, at most 128 KB. `/v1` routes take `Authorization: Bearer rt_…
 |---|---|---|
 | `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CONVEX_SITE_URL` | `.env.local`, written by `convex dev` | Used |
 | `SAMPLE_MODE` | Convex. `true` lets signed-out visitors use the sample workspace as admin, and nothing else | Used |
+| `SAMPLE_RESET` | Convex. `true` starts the sample workspace over each night, which also clears its audit log. No other workspace is touched | Used on the live site |
 | `SENTRY_CLIENT_SECRET`, `SENTRY_WORKSPACE_SLUG` | Convex | Used when set |
 | `WORKOS_CLIENT_ID` | Convex and `.env.local`. `none` in Convex means no sign-in | Used |
 | `WORKOS_ISSUER` | Convex. Who signs the tokens, copied from WorkOS. Can name another client id, so Convex also checks each token's `client_id` | Used when set |

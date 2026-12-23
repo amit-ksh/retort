@@ -7,6 +7,7 @@ import staticHosting from "@convex-dev/static-hosting/convex.config.js";
 const app = defineApp({
   env: {
     SAMPLE_MODE: v.optional(v.string()),
+    SAMPLE_RESET: v.optional(v.string()),
     SENTRY_CLIENT_SECRET: v.optional(v.string()),
     SENTRY_WORKSPACE_SLUG: v.optional(v.string()),
     WORKOS_CLIENT_ID: v.optional(v.string()),

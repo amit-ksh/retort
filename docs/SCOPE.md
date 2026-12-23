@@ -30,12 +30,12 @@ A team in a regulated business (insurance, banking, health) that:
 - Review queue with keyboard control
 - Immutable datasets with SHA-256 fingerprints, exported as SFT or DPO JSONL
 - Planned runs, gates enforced on the server, promote and retire
-- Append-only audit log, three roles, and tenant isolation covered by tests
+- Append-only audit log (only the public sample is ever cleared, by its nightly reset), three roles, and tenant isolation covered by tests
 - Sign-in with WorkOS: a new person names a workspace and becomes its admin. Used with a live WorkOS staging account
 - Source check: a model's answers cannot train anything until an admin clears it
 - Training from the Runs page, on any machine that runs `trainer/`. The first real run took Qwen3-0.6B from 29 to 90 right out of 100 held-back bank questions, on a laptop processor
 - Rate limits per workspace, and separate keys for apps and trainers
-- A live site: Convex serves the pages and the API from one address (`scripts/site.mjs`)
+- A live site: Convex serves the pages and the API from one address (`scripts/site.mjs`). Its sample workspace holds the real training run and starts over each night
 - Landing page with original dithered artwork, design system, animated logo, light and dark themes
 
 ## What is not built

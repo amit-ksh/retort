@@ -9,7 +9,7 @@ const MAX_ITEMS = 500;
 
 // One prompt in five is held back to test on. The choice depends only on the
 // prompt, so a question never moves from the test side to the training side.
-const isTest = async (prompt: string) => parseInt((await sha256(prompt)).slice(0, 8), 16) % 5 === 0;
+export const isTest = async (prompt: string) => parseInt((await sha256(prompt)).slice(0, 8), 16) % 5 === 0;
 
 export const list = query({
   args: {},

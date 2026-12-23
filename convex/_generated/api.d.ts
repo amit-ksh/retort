@@ -9,11 +9,13 @@
  */
 
 import type * as account from "../account.js";
+import type * as crons from "../crons.js";
 import type * as datasets from "../datasets.js";
 import type * as http from "../http.js";
 import type * as ingest from "../ingest.js";
 import type * as jobs from "../jobs.js";
 import type * as lib_access from "../lib/access.js";
+import type * as lib_bank from "../lib/bank.js";
 import type * as lib_contracts from "../lib/contracts.js";
 import type * as lib_crypto from "../lib/crypto.js";
 import type * as lib_gates from "../lib/gates.js";
@@ -35,11 +37,13 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   account: typeof account;
+  crons: typeof crons;
   datasets: typeof datasets;
   http: typeof http;
   ingest: typeof ingest;
   jobs: typeof jobs;
   "lib/access": typeof lib_access;
+  "lib/bank": typeof lib_bank;
   "lib/contracts": typeof lib_contracts;
   "lib/crypto": typeof lib_crypto;
   "lib/gates": typeof lib_gates;

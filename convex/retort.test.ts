@@ -2,6 +2,7 @@ import rateLimiter from "@convex-dev/rate-limiter/test";
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
+import { BANK_FINGERPRINT } from "./lib/bank";
 import { redact } from "./lib/redact";
 import schema from "./schema";
 
@@ -127,7 +128,7 @@ describe("sign-in", () => {
     expect(await inside.action(api.account.open, {})).toEqual({ next: "ready" });
     expect(await inside.query(api.account.current, {})).toEqual({ state: "ready" });
     const view = await inside.query(api.workspace.overview, {});
-    expect(view.workspace).toEqual({ name: "Acme", isSample: false });
+    expect(view.workspace).toEqual({ name: "Acme", isSample: false, resets: false });
     expect(view.actor).toEqual({ name: "Ada", role: "admin" });
     expect((await inside.query(api.workspace.auditLog, {}))[0]).toMatchObject({ actor: "Ada", action: "workspace.create" });
   });
@@ -372,4 +373,64 @@ test("the whole loop: capture, correct, build, evaluate, promote", async () => {
 
   const log = await admin.query(api.workspace.auditLog, {});
   expect(log.map((e) => e.action)).toContain("dataset.export");
+});
+
+describe("sample workspace", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const samples = (t: Awaited<ReturnType<typeof setup>>["t"]) =>
+    t.run(async (ctx) => (await ctx.db.query("workspaces").collect()).filter((w) => w.isSample));
+
+  test("holds the real run, rebuilt to the same fingerprint", async () => {
+    const { t } = await setup();
+    await t.mutation(internal.seed.run, {});
+    vi.stubEnv("SAMPLE_MODE", "true");
+    const dataset = (await t.query(api.datasets.list, {})).find((d) => d.workflowName === "Bank questions");
+    expect(dataset).toMatchObject({ fingerprint: BANK_FINGERPRINT, examples: 500, corrections: 360, tests: 100 });
+    const run = (await t.query(api.runs.list, {})).find((r) => r.name === "bank-questions-v1-sft-1");
+    expect(run).toMatchObject({ status: "evaluated", passes: true, result: { untrained: 0.29, tests: 100 } });
+  });
+
+  test("starts over at night, and touches no other workspace", async () => {
+    const { t, a, post } = await setup();
+    await post("/v1/traces", trace("1"));
+    await t.mutation(internal.seed.run, {});
+    vi.stubEnv("SAMPLE_MODE", "true");
+    const [before] = await samples(t);
+    const visitorKey = await t.action(api.workspace.createKey, { name: "visitor", kind: "app" });
+    expect((await post("/v1/traces", trace("mess"), visitorKey)).status).toBe(201);
+    const count = (workspaceId: typeof a) =>
+      t.run(async (ctx) => {
+        let n = 0;
+        for (const table of ["traces", "auditEvents", "apiKeys", "workflows", "sources", "runs", "datasets", "dailyUsage"] as const) {
+          n += (await ctx.db.query(table).collect()).filter((r) => r.workspaceId === workspaceId).length;
+        }
+        return n;
+      });
+    const mine = await count(a);
+
+    // Off by default.
+    await t.mutation(internal.seed.reset, {});
+    expect((await samples(t)).map((w) => w._id)).toEqual([before._id]);
+
+    vi.stubEnv("SAMPLE_RESET", "true");
+    await t.mutation(internal.seed.reset, {});
+    // The new sample is there before the old one is gone.
+    expect((await t.query(api.runs.list, {})).length).toBeGreaterThan(0);
+    await t.finishAllScheduledFunctions(vi.runAllTimers, 200);
+
+    const after = await samples(t);
+    expect(after).toHaveLength(1);
+    expect(after[0]._id).not.toBe(before._id);
+    expect(await count(before._id)).toBe(0);
+    expect(await t.run(async (ctx) => (await ctx.db.query("datasetItems").collect()).length)).toBe(516);
+    expect((await post("/v1/traces", trace("late"), visitorKey)).status).toBe(401);
+    expect(await count(a)).toBe(mine);
+
+    // The live sample and real workspaces cannot be swept, even if asked.
+    await t.mutation(internal.seed.sweep, { workspaceId: a });
+    await t.mutation(internal.seed.sweep, { workspaceId: after[0]._id });
+    expect(await count(a)).toBe(mine);
+    expect(await samples(t)).toHaveLength(1);
+  });
 });

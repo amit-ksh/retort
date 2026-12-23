@@ -52,7 +52,11 @@ export const overview = query({
       }
     }
     return {
-      workspace: { name: workspace.name, isSample: workspace.isSample },
+      workspace: {
+        name: workspace.name,
+        isSample: workspace.isSample,
+        resets: workspace.isSample && process.env.SAMPLE_RESET === "true",
+      },
       actor: { name, role },
       days,
       workflows: workflows.map((w) => ({

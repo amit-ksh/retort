@@ -1,6 +1,6 @@
 # Retort
 
-**Try it:** https://hidden-otter-205.convex.site (sample workspace, invented data)
+**Try it:** https://hidden-otter-205.convex.site (a sample workspace: one real training run, the rest invented)
 
 Turn rented AI into a model you own. Retort turns production traces and human corrections into training sets, then checks a small open-weight model against the rented one before it takes traffic.
 
@@ -74,12 +74,15 @@ Convex serves the website and the API from one address, so no other host is need
 
 ```bash
 npx convex env set --deployment <name> SAMPLE_MODE true
+npx convex env set --deployment <name> SAMPLE_RESET true   # start the sample over each night
 npx convex env set --deployment <name> WORKOS_CLIENT_ID none
 node scripts/site.mjs <name>                      # builds, deploys and uploads
 npx convex run --deployment <name> seed:run       # once, adds the sample workspace
 ```
 
-This version is static files, so sign-in is off: WorkOS sign-in uses the files ending in `.server.ts`, which need a Node.js host. With `SAMPLE_MODE` on, anyone with the link can change the sample workspace.
+This version is static files, so sign-in is off: WorkOS sign-in uses the files ending in `.server.ts`, which need a Node.js host. With `SAMPLE_MODE` on, anyone with the link can change the sample workspace. `SAMPLE_RESET` starts it over each night at 09:17 UTC, and `npx convex run --deployment <name> seed:reset` does it at once. No other workspace is touched.
+
+The bank questions in `convex/lib/bank.ts` are from Banking77 (PolyAI, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ## Read next
 

@@ -31,6 +31,7 @@ type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly SAMPLE_MODE: string | undefined;
+  readonly SAMPLE_RESET: string | undefined;
   readonly SENTRY_CLIENT_SECRET: string | undefined;
   readonly SENTRY_WORKSPACE_SLUG: string | undefined;
   readonly WORKOS_API_KEY: string | undefined;

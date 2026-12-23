@@ -13,6 +13,9 @@ import { Empty, ErrorNote } from "@/components/ui/feedback";
 import { errorText, percent, plural } from "@/lib/utils";
 import { api } from "../../../../convex/_generated/api";
 
+// The one real run in the sample workspace (convex/seed.ts).
+const REAL_RUN = "bank-questions-v1-sft-1";
+
 type Run = FunctionReturnType<typeof api.runs.list>[number];
 
 // Each result has its own weather.
@@ -70,6 +73,7 @@ function Release({ run }: { run: Run }) {
 
 export default function RunsPage() {
   const runs = useQuery(api.runs.list);
+  const overview = useQuery(api.workspace.overview);
   if (!runs) return <Loading />;
   return (
     <>
@@ -107,6 +111,20 @@ export default function RunsPage() {
                         Tested on {plural(r.result.tests, "question")} it never saw. Before training, {r.baseModel} scored{" "}
                         {percent(r.result.untrained, 1)}. The weights are on your trainer at{" "}
                         <span className="payload break-all">{r.result.weights}</span>.
+                      </p>
+                    )}
+                    {overview?.workspace.isSample && r.name === REAL_RUN && (
+                      <p className="pix mt-5 bg-sunken p-5">
+                        <strong className="font-semibold">This run is real.</strong> It trained on a laptop on December 23,
+                        2026, on questions from{" "}
+                        <a
+                          className="underline underline-offset-4"
+                          href="https://huggingface.co/datasets/PolyAI/banking77"
+                        >
+                          Banking77
+                        </a>{" "}
+                        (PolyAI, CC BY 4.0). “Rented” here is the same small model before training, not a large one. The
+                        other runs in this sample are invented.
                       </p>
                     )}
                   </>

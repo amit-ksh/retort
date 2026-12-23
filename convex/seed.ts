@@ -1,9 +1,14 @@
-import { internalMutation } from "./_generated/server";
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { internalMutation, type MutationCtx } from "./_generated/server";
+import { isTest } from "./datasets";
+import { BANK, BANK_LATENCY_MS, BANK_MODEL, BANK_START, bankPrompt } from "./lib/bank";
 import { sha256 } from "./lib/crypto";
 import { runPasses } from "./lib/gates";
 
-// Sample data for a fictional insurer. Everything here is invented, and the UI
-// labels the workspace as sample data wherever its numbers appear.
+// Sample data for a fictional insurer. Everything in this file is invented except
+// `addBankRun`, and the UI labels the workspace as sample data.
 
 type Case = { in: string; out: string; signal?: "error" | "override" | "low_confidence"; detail?: string; fix?: string };
 
@@ -71,161 +76,338 @@ const FLOWS: {
 const gates = (rows: [string, number, number, number][]) =>
   rows.map(([name, rented, owned, minimum]) => ({ name, rented, owned, minimum }));
 
+const findSample = (ctx: MutationCtx) =>
+  ctx.db
+    .query("workspaces")
+    .withIndex("by_slug", (q) => q.eq("slug", "sample"))
+    .unique();
+
 export const run = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const existing = await ctx.db
-      .query("workspaces")
-      .withIndex("by_slug", (q) => q.eq("slug", "sample"))
-      .unique();
-    if (existing) return "Sample workspace already exists.";
-
-    const now = Date.now();
-    const HOUR = 3_600_000;
-    const DAY = 24 * HOUR;
-    const workspaceId = await ctx.db.insert("workspaces", {
-      slug: "sample",
-      name: "Northgate Mutual",
-      isSample: true,
-    });
-    const log = (at: number, actor: string, action: string, target: string) =>
-      ctx.db.insert("auditEvents", { workspaceId, actor, action, target, at });
-
-    await ctx.db.insert("sources", {
-      workspaceId,
-      model: "deepseek-v4.1-flash",
-      mayTrain: true,
-      decidedBy: "Marcus O.",
-      decidedAt: now - 20 * DAY,
-    });
-    await log(now - 20 * DAY, "Marcus O.", "source.clear", "deepseek-v4.1-flash");
-
-    for (const [f, flow] of FLOWS.entries()) {
-      const workflowId = await ctx.db.insert("workflows", {
-        workspaceId,
-        slug: flow.slug,
-        name: flow.name,
-        rentedModel: "deepseek-v4.1-flash",
-        ownedModel: flow.owned,
-        pending: 0,
-        ready: 0,
-      });
-
-      for (let i = 0; i < 30; i++) {
-        const t = i / 29;
-        const at = now - (29 - i) * DAY;
-        const weekend = [0, 6].includes(new Date(at).getUTCDay());
-        const wobble = 1 + 0.09 * Math.sin(i * 2.3 + f * 1.7);
-        const total = Math.round(flow.volume * wobble * (weekend ? 0.58 : 1));
-        const owned = Math.round(total * flow.share(t));
-        await ctx.db.insert("dailyUsage", {
-          workspaceId,
-          workflowId,
-          day: new Date(at).toISOString().slice(0, 10),
-          rented: total - owned,
-          owned,
-          costMicros: (total - owned) * 1900 + owned * 240,
-        });
-      }
-
-      // Two finished dataset versions for claims triage, one for extraction.
-      const versions = flow.slug === "claims-triage" ? 2 : flow.slug === "document-extraction" ? 1 : 0;
-      let traceNo = 0;
-      const addTrace = (c: Case, hoursAgo: number, extra: object) =>
-        ctx.db.insert("traces", {
-          workspaceId,
-          workflowId,
-          externalId: `${flow.slug}-${String(1000 + traceNo++)}`,
-          input: c.in,
-          output: c.out,
-          model: "deepseek-v4.1-flash",
-          route: "rented",
-          latencyMs: 640 + ((traceNo * 137) % 900),
-          costMicros: 1500 + ((traceNo * 71) % 800),
-          signal: c.signal ?? "none",
-          signalDetail: c.detail,
-          redactions: 0,
-          status: "pending",
-          capturedAt: now - hoursAgo * HOUR,
-          ...extra,
-        });
-
-      for (let version = 1; version <= versions; version++) {
-        const createdAt = now - (versions - version + 1) * 8 * DAY;
-        const items = flow.cases;
-        const datasetId = await ctx.db.insert("datasets", {
-          workspaceId,
-          workflowId,
-          version,
-          examples: items.length,
-          corrections: items.filter((c) => c.fix).length,
-          preferences: items.filter((c) => c.fix).length,
-          tests: 0,
-          models: ["deepseek-v4.1-flash"],
-          fingerprint: await sha256(`sample ${flow.slug} ${version}`),
-          createdBy: "Priya N.",
-          createdAt,
-        });
-        for (const c of items) {
-          const traceId = await addTrace(c, (now - createdAt) / HOUR + 5, {
-            status: c.fix ? "corrected" : "accepted",
-            correction: c.fix,
-            reviewedBy: "Priya N.",
-            reviewedAt: createdAt - HOUR,
-            datasetId,
-          });
-          await ctx.db.insert("datasetItems", {
-            datasetId,
-            traceId,
-            prompt: c.in,
-            chosen: c.fix ?? c.out,
-            rejected: c.fix ? c.out : undefined,
-            original: c.out,
-            test: false,
-          });
-        }
-        await log(createdAt, "Priya N.", "dataset.build", `${flow.slug} v${version}`);
-
-        const scored =
-          flow.slug === "document-extraction"
-            ? gates([["Field accuracy", 0.94, 0.96, 0.94], ["Valid JSON", 0.981, 0.998, 0.99], ["Totals add up", 0.95, 0.91, 0.95]])
-            : version === 1
-              ? gates([["Correct queue", 0.91, 0.88, 0.91], ["Injury never missed", 0.985, 0.962, 0.985], ["Valid format", 0.99, 0.997, 0.99]])
-              : gates([["Correct queue", 0.91, 0.94, 0.91], ["Injury never missed", 0.985, 0.991, 0.985], ["Valid format", 0.99, 0.999, 0.99]]);
-        const promoted = runPasses(scored);
-        const name = `${flow.slug}-v${version}-sft-1`;
-        await ctx.db.insert("runs", {
-          workspaceId,
-          workflowId,
-          datasetId,
-          name,
-          baseModel: "Qwen3-4B",
-          method: "sft",
-          status: promoted ? "promoted" : "evaluated",
-          gates: scored,
-          createdBy: "Marcus O.",
-          createdAt: createdAt + 3 * HOUR,
-        });
-        await log(createdAt + 3 * HOUR, "Marcus O.", "run.create", name);
-        await log(createdAt + 9 * HOUR, "Key rt_a41c07", "run.evaluate", name);
-        if (promoted) await log(createdAt + 11 * HOUR, "Marcus O.", "run.promote", name);
-      }
-
-      // Fresh traces: most wait for review, the last couple are already reviewed.
-      let pending = 0;
-      let ready = 0;
-      for (const [i, c] of flow.cases.entries()) {
-        const reviewed = i >= flow.cases.length - (f === 0 ? 1 : 2) && !!c.out && c.out !== "{";
-        if (reviewed) ready++;
-        else pending++;
-        await addTrace(
-          c,
-          0.4 + i * 1.7 + f * 0.6,
-          reviewed ? { status: "accepted", reviewedBy: "Priya N.", reviewedAt: now - HOUR } : {},
-        );
-      }
-      await ctx.db.patch(workflowId, { pending, ready });
-    }
+    if (await findSample(ctx)) return "Sample workspace already exists.";
+    await seed(ctx);
     return "Sample workspace created.";
   },
 });
+
+// Visitors act as admin of the sample, so a public site starts it over each
+// night. The new one takes its place in the same transaction, then the old one is
+// deleted in small steps. Off unless SAMPLE_RESET is "true".
+export const reset = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    if (process.env.SAMPLE_RESET !== "true") return "Off. Set SAMPLE_RESET to true to turn it on.";
+    const old = await findSample(ctx);
+    if (old?.isSample) {
+      await ctx.db.patch(old._id, { slug: `sample-until-${Date.now()}` });
+      await ctx.scheduler.runAfter(0, internal.seed.sweep, { workspaceId: old._id });
+    }
+    await seed(ctx);
+    return "Sample workspace started over.";
+  },
+});
+
+// A trace can be 128 KB, and one transaction reads 16 MB at most.
+const STEP = 50;
+
+export const sweep = internalMutation({
+  args: { workspaceId: v.id("workspaces") },
+  handler: async (ctx, { workspaceId }) => {
+    // Only a sample that has already been replaced. Never a customer's workspace.
+    const workspace = await ctx.db.get(workspaceId);
+    if (!workspace?.isSample || workspace.slug === "sample") return;
+
+    const dataset = await ctx.db
+      .query("datasets")
+      .withIndex("by_workspace_and_createdAt", (q) => q.eq("workspaceId", workspaceId))
+      .first();
+    // Keys go first, so nothing new can arrive.
+    const batches = [
+      () => ctx.db.query("apiKeys").withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
+      () => ctx.db.query("traces").withIndex("by_workspace_and_externalId", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
+      async () =>
+        dataset ? ctx.db.query("datasetItems").withIndex("by_dataset", (q) => q.eq("datasetId", dataset._id)).take(STEP) : [],
+      async () => (dataset ? [dataset] : []),
+      () => ctx.db.query("runs").withIndex("by_workspace_and_name", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
+      () => ctx.db.query("sources").withIndex("by_workspace_and_model", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
+      () => ctx.db.query("dailyUsage").withIndex("by_workspace_and_day", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
+      () => ctx.db.query("workflows").withIndex("by_workspace_and_slug", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
+      () => ctx.db.query("auditEvents").withIndex("by_workspace_and_at", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
+    ];
+    for (const next of batches) {
+      const rows = await next();
+      if (rows.length === 0) continue;
+      for (const row of rows) await ctx.db.delete(row._id);
+      await ctx.scheduler.runAfter(0, internal.seed.sweep, { workspaceId });
+      return;
+    }
+    await ctx.db.delete(workspaceId);
+  },
+});
+
+async function seed(ctx: MutationCtx) {
+  const now = Date.now();
+  const HOUR = 3_600_000;
+  const DAY = 24 * HOUR;
+  const workspaceId = await ctx.db.insert("workspaces", {
+    slug: "sample",
+    name: "Northgate Mutual",
+    isSample: true,
+  });
+  const log = (at: number, actor: string, action: string, target: string) =>
+    ctx.db.insert("auditEvents", { workspaceId, actor, action, target, at });
+
+  await ctx.db.insert("sources", {
+    workspaceId,
+    model: "deepseek-v4.1-flash",
+    mayTrain: true,
+    decidedBy: "Marcus O.",
+    decidedAt: now - 20 * DAY,
+  });
+  await log(now - 20 * DAY, "Marcus O.", "source.clear", "deepseek-v4.1-flash");
+
+  for (const [f, flow] of FLOWS.entries()) {
+    const workflowId = await ctx.db.insert("workflows", {
+      workspaceId,
+      slug: flow.slug,
+      name: flow.name,
+      rentedModel: "deepseek-v4.1-flash",
+      ownedModel: flow.owned,
+      pending: 0,
+      ready: 0,
+    });
+
+    for (let i = 0; i < 30; i++) {
+      const t = i / 29;
+      const at = now - (29 - i) * DAY;
+      const weekend = [0, 6].includes(new Date(at).getUTCDay());
+      const wobble = 1 + 0.09 * Math.sin(i * 2.3 + f * 1.7);
+      const total = Math.round(flow.volume * wobble * (weekend ? 0.58 : 1));
+      const owned = Math.round(total * flow.share(t));
+      await ctx.db.insert("dailyUsage", {
+        workspaceId,
+        workflowId,
+        day: new Date(at).toISOString().slice(0, 10),
+        rented: total - owned,
+        owned,
+        costMicros: (total - owned) * 1900 + owned * 240,
+      });
+    }
+
+    // Two finished dataset versions for claims triage, one for extraction.
+    const versions = flow.slug === "claims-triage" ? 2 : flow.slug === "document-extraction" ? 1 : 0;
+    let traceNo = 0;
+    const addTrace = (c: Case, hoursAgo: number, extra: object) =>
+      ctx.db.insert("traces", {
+        workspaceId,
+        workflowId,
+        externalId: `${flow.slug}-${String(1000 + traceNo++)}`,
+        input: c.in,
+        output: c.out,
+        model: "deepseek-v4.1-flash",
+        route: "rented",
+        latencyMs: 640 + ((traceNo * 137) % 900),
+        costMicros: 1500 + ((traceNo * 71) % 800),
+        signal: c.signal ?? "none",
+        signalDetail: c.detail,
+        redactions: 0,
+        status: "pending",
+        capturedAt: now - hoursAgo * HOUR,
+        ...extra,
+      });
+
+    for (let version = 1; version <= versions; version++) {
+      const createdAt = now - (versions - version + 1) * 8 * DAY;
+      const items = flow.cases;
+      const datasetId = await ctx.db.insert("datasets", {
+        workspaceId,
+        workflowId,
+        version,
+        examples: items.length,
+        corrections: items.filter((c) => c.fix).length,
+        preferences: items.filter((c) => c.fix).length,
+        tests: 0,
+        models: ["deepseek-v4.1-flash"],
+        fingerprint: await sha256(`sample ${flow.slug} ${version}`),
+        createdBy: "Priya N.",
+        createdAt,
+      });
+      for (const c of items) {
+        const traceId = await addTrace(c, (now - createdAt) / HOUR + 5, {
+          status: c.fix ? "corrected" : "accepted",
+          correction: c.fix,
+          reviewedBy: "Priya N.",
+          reviewedAt: createdAt - HOUR,
+          datasetId,
+        });
+        await ctx.db.insert("datasetItems", {
+          datasetId,
+          traceId,
+          prompt: c.in,
+          chosen: c.fix ?? c.out,
+          rejected: c.fix ? c.out : undefined,
+          original: c.out,
+          test: false,
+        });
+      }
+      await log(createdAt, "Priya N.", "dataset.build", `${flow.slug} v${version}`);
+
+      const scored =
+        flow.slug === "document-extraction"
+          ? gates([["Field accuracy", 0.94, 0.96, 0.94], ["Valid JSON", 0.981, 0.998, 0.99], ["Totals add up", 0.95, 0.91, 0.95]])
+          : version === 1
+            ? gates([["Correct queue", 0.91, 0.88, 0.91], ["Injury never missed", 0.985, 0.962, 0.985], ["Valid format", 0.99, 0.997, 0.99]])
+            : gates([["Correct queue", 0.91, 0.94, 0.91], ["Injury never missed", 0.985, 0.991, 0.985], ["Valid format", 0.99, 0.999, 0.99]]);
+      const promoted = runPasses(scored);
+      const name = `${flow.slug}-v${version}-sft-1`;
+      await ctx.db.insert("runs", {
+        workspaceId,
+        workflowId,
+        datasetId,
+        name,
+        baseModel: "Qwen3-4B",
+        method: "sft",
+        status: promoted ? "promoted" : "evaluated",
+        gates: scored,
+        createdBy: "Marcus O.",
+        createdAt: createdAt + 3 * HOUR,
+      });
+      await log(createdAt + 3 * HOUR, "Marcus O.", "run.create", name);
+      await log(createdAt + 9 * HOUR, "Key rt_a41c07", "run.evaluate", name);
+      if (promoted) await log(createdAt + 11 * HOUR, "Marcus O.", "run.promote", name);
+    }
+
+    // Fresh traces: most wait for review, the last couple are already reviewed.
+    let pending = 0;
+    let ready = 0;
+    for (const [i, c] of flow.cases.entries()) {
+      const reviewed = i >= flow.cases.length - (f === 0 ? 1 : 2) && !!c.out && c.out !== "{";
+      if (reviewed) ready++;
+      else pending++;
+      await addTrace(
+        c,
+        0.4 + i * 1.7 + f * 0.6,
+        reviewed ? { status: "accepted", reviewedBy: "Priya N.", reviewedAt: now - HOUR } : {},
+      );
+    }
+    await ctx.db.patch(workflowId, { pending, ready });
+  }
+  await addBankRun(ctx, workspaceId);
+}
+
+// The one real run in the sample, copied row for row from the workspace that
+// trained it, with its real times and scores. These questions were not live
+// traffic, so they stay out of the requests-per-day chart.
+async function addBankRun(ctx: MutationCtx, workspaceId: Id<"workspaces">) {
+  const app = "Key rt_edc3ea";
+  const trainer = "Key rt_951d91";
+  const visitor = "Sample visitor";
+  const run = "bank-questions-v1-sft-1";
+  const log = (at: number, actor: string, action: string, target: string) =>
+    ctx.db.insert("auditEvents", { workspaceId, actor, action, target, at });
+
+  const clearedAt = Date.parse("2026-12-23T10:59:35.687Z");
+  const builtAt = Date.parse("2026-12-23T10:59:35.763Z");
+  const plannedAt = Date.parse("2026-12-23T10:59:36.550Z");
+  await log(Date.parse("2026-12-23T10:47:05.963Z"), visitor, "key.create", "rt_edc3ea");
+  await log(Date.parse("2026-12-23T10:47:06.031Z"), visitor, "key.create", "rt_951d91");
+  await ctx.db.insert("sources", {
+    workspaceId,
+    model: BANK_MODEL,
+    mayTrain: true,
+    decidedBy: visitor,
+    decidedAt: clearedAt,
+  });
+  await log(clearedAt, visitor, "source.clear", BANK_MODEL);
+
+  const workflowId = await ctx.db.insert("workflows", {
+    workspaceId,
+    slug: "bank-questions",
+    name: "Bank questions",
+    rentedModel: BANK_MODEL,
+    pending: 0,
+    ready: 0,
+  });
+  const rows = await Promise.all(
+    BANK.map(async ([message, topic, answer, captured, reviewed], n) => {
+      const prompt = bankPrompt(message);
+      return {
+        id: `banking77-${String(n).padStart(3, "0")}`,
+        prompt,
+        chosen: topic,
+        rejected: topic === answer ? undefined : answer,
+        original: answer,
+        test: await isTest(prompt),
+        capturedAt: BANK_START + captured,
+        reviewedAt: BANK_START + reviewed,
+      };
+    }),
+  );
+  // A build takes corrected answers first, then accepted ones.
+  const items = [...rows.filter((r) => r.rejected !== undefined), ...rows.filter((r) => r.rejected === undefined)];
+  const corrections = rows.filter((r) => r.rejected !== undefined).length;
+  const tests = rows.filter((r) => r.test).length;
+  const datasetId = await ctx.db.insert("datasets", {
+    workspaceId,
+    workflowId,
+    version: 1,
+    examples: rows.length,
+    corrections,
+    preferences: corrections,
+    tests,
+    models: [BANK_MODEL],
+    fingerprint: await sha256(JSON.stringify(items.map((i) => [i.prompt, i.chosen, i.rejected ?? null]))),
+    createdBy: visitor,
+    createdAt: builtAt,
+  });
+  for (const { id, prompt, chosen, rejected, original, test, capturedAt, reviewedAt } of items) {
+    const corrected = rejected !== undefined;
+    const traceId = await ctx.db.insert("traces", {
+      workspaceId,
+      workflowId,
+      externalId: id,
+      input: prompt,
+      output: original,
+      model: BANK_MODEL,
+      route: "rented",
+      latencyMs: BANK_LATENCY_MS,
+      costMicros: 0,
+      signal: corrected ? "override" : "none",
+      signalDetail: corrected ? "Changed by a person in your product" : undefined,
+      redactions: 0,
+      status: corrected ? "corrected" : "accepted",
+      correction: corrected ? chosen : undefined,
+      reviewedBy: app,
+      reviewedAt,
+      datasetId,
+      capturedAt,
+    });
+    await ctx.db.insert("datasetItems", { datasetId, traceId, prompt, chosen, rejected, original, test });
+    await log(reviewedAt, app, "trace.override", id);
+  }
+  await log(builtAt, visitor, "dataset.build", "bank-questions v1");
+
+  await ctx.db.insert("runs", {
+    workspaceId,
+    workflowId,
+    datasetId,
+    name: run,
+    baseModel: BANK_MODEL,
+    method: "sft",
+    status: "evaluated",
+    gates: gates([["Whole answer correct", 0.29, 0.9, 0.9]]),
+    job: { compare: "whole", target: 0.9, attempt: 1, step: 150, steps: 150 },
+    result: {
+      untrained: 0.29,
+      tests,
+      weights: `${run}/1 sha256:64a8e45c53fe1d468911faa6580dee1daccf2643781d89a6a9bdd5a656c12f15`,
+    },
+    createdBy: visitor,
+    createdAt: plannedAt,
+  });
+  await log(plannedAt, visitor, "run.create", run);
+  await log(Date.parse("2026-12-23T10:59:36.609Z"), visitor, "run.train", run);
+  await log(Date.parse("2026-12-23T11:02:09.941Z"), trainer, "run.start", run);
+  await log(Date.parse("2026-12-23T12:46:36.821Z"), trainer, "run.evaluate", run);
+}
