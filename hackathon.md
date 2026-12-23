@@ -19,7 +19,7 @@
 
 - **Convex:** schema, live queries, mutations, an action that mints API keys, and the HTTP ingest API (`convex/schema.ts`, `convex/http.ts`, `convex/ingest.ts`, `convex/traces.ts`, `convex/datasets.ts`, `convex/runs.ts`, `convex/jobs.ts`)
 - **Sentry:** signed issue-alert webhook that attaches an error to the trace that caused it; off until `SENTRY_CLIENT_SECRET` is set, and tested only with a locally signed payload (`convex/http.ts`, `convex/ingest.ts`, `convex/lib/contracts.ts`)
-- **WorkOS:** AuthKit sign-in, organizations as workspaces, and roles read from the access token; used with a live WorkOS staging account (`src/proxy.ts`, `convex/auth.config.ts`, `convex/account.ts`, `convex/lib/workos.ts`)
+- **WorkOS:** AuthKit sign-in, organizations as workspaces, and roles read from the access token; used with a live WorkOS staging account (`src/proxy.server.ts`, `convex/auth.config.ts`, `convex/account.ts`, `convex/lib/workos.ts`)
 
 ## Log
 
