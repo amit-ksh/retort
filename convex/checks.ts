@@ -46,7 +46,9 @@ const firstAnswer = (ctx: QueryCtx, run: Doc<"runs">) =>
     .first();
 
 async function start(ctx: MutationCtx, actor: Actor, run: Doc<"runs">, check: Pick<Doc<"checks">, "kind" | "name" | "code" | "minimum" | "partnerKey">) {
-  if (run.status !== "evaluated") throw new ConvexError("Only a run that is waiting for a decision can be checked.");
+  // A check decides whether a run may be promoted. A comparison decides nothing.
+  const compares = check.kind === "rented" && run.status === "promoted";
+  if (run.status !== "evaluated" && !compares) throw new ConvexError("Only a run that is waiting for a decision can be checked.");
   const id = await ctx.db.insert("checks", {
     workspaceId: actor.workspace._id,
     workflowId: run.workflowId,

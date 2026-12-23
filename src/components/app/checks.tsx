@@ -139,14 +139,14 @@ function said(check: Check) {
   return check.offline ? `${score}, with no internet access.` : `${score}. This sandbox could reach some of the internet.`;
 }
 
-/** Extra tests for a run that is waiting for a decision. */
+/** Extra tests for a run. A comparison is also open once it is approved. */
 export function Checks({ run }: { run: Run }) {
   const data = useQuery(api.checks.list, { runId: run._id });
   const hedra = useHedraKey();
   if (!data) return null;
   const open = run.status === "evaluated";
   const canGrade = open && data.graders === "ready" && data.hasAnswers;
-  const canCompare = open && !!hedra?.available && hedra.canChange && run.tests > 0;
+  const canCompare = (open || run.status === "promoted") && !!hedra?.available && hedra.canChange && run.tests > 0;
   if (!canGrade && !canCompare && data.checks.length === 0) return null;
   return (
     <section className="mt-6 border-t-2 border-line pt-5" aria-label="More tests">

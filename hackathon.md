@@ -13,7 +13,7 @@
 - **Auth:** WorkOS, verified by Convex; off on the live site, which shows the sample workspace
 - **AI models:** Qwen/Qwen3-0.6B, fine-tuned with LoRA by `trainer/`
 - **Started:** 2026-12-23T07:34:27Z
-- **Last updated:** 2026-12-23T17:09:53Z
+- **Last updated:** 2026-12-23T18:09:14Z
 
 ## Partner evidence
 
@@ -130,3 +130,17 @@ a day shared between them and a warning that the sample is public. The Hedra
 features now say "Coming soon", and the server refuses them until a setting opens
 them, because they have not run with a real model (`convex/lib/partners.ts`,
 `src/components/app/partners.tsx`). 37 backend tests in total.
+
+### 2026-12-23 - 3f8aa8a
+Added a 70 second launch film to the landing page. Its app scenes are screenshots
+of the live site with the cursor and zooms animated on top, and it says which
+numbers are real. The narration is an ElevenLabs voice. The file loads only when
+someone presses play (`src/components/brand/film.tsx`).
+
+Replaced "Coming soon" with a way to bring your own Hedra key. Retort tests the
+key by asking Hedra for the balance, stores it encrypted, and never returns it.
+A team shares one key. In the public sample, everyone is an admin, so a key works
+only in the browser that added it, and the nightly reset deletes it
+(`convex/vault.ts`, `convex/lib/vault.ts`). A made-up key was refused by the real
+Hedra, locally and on the live site. The features behind the key are still tested
+only against a stand-in. 42 backend tests in total.

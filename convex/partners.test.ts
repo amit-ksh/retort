@@ -423,6 +423,13 @@ describe("comparing with a rented model", () => {
     // Shown next to the run, but it is not a gate.
     expect((await admin.query(api.runs.list, {}))[0].gates).toHaveLength(1);
     expect(seen.filter((s) => s.url.endsWith("/chat/completions"))).toHaveLength(10);
+    // Still open once the run is approved. A check of its own is not, because that would be a gate.
+    await admin.mutation(api.runs.promote, { id: runId });
+    await admin.mutation(api.checks.compare, { runId, model: "big" });
+    vi.stubEnv("DAYTONA_API_KEY", "day");
+    await expect(admin.mutation(api.checks.grade, { runId, name: "Late", code: "def grade(q, a, b):\n    return 1", minimum: 0.5 })).rejects.toThrow("waiting for a decision");
+    await admin.mutation(api.runs.retire, { id: runId });
+    await expect(admin.mutation(api.checks.compare, { runId, model: "big" })).rejects.toThrow("waiting for a decision");
   });
 
   test("an empty wallet stops it at once, with a clear reason", async () => {
