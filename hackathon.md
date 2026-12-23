@@ -6,14 +6,14 @@
 - **Live app:** not deployed
 - **Repo:** private
 - **Frontend:** not deployed
-- **Convex deployment:** not deployed
+- **Convex deployment:** https://hidden-otter-205.convex.cloud
 - **Components:** @convex-dev/rate-limiter
 - **Partner stack:** convex, sentry, workos
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, internal functions, HTTP actions, realtime queries, paginated queries
 - **Auth:** WorkOS AuthKit, verified by Convex
 - **AI models:** Qwen/Qwen3-0.6B, fine-tuned with LoRA by `trainer/`
 - **Started:** 2026-12-23T07:34:27Z
-- **Last updated:** 2026-12-23T12:54:19Z
+- **Last updated:** 2026-12-23T12:59:15Z
 
 ## Partner evidence
 
@@ -73,7 +73,7 @@ separate keys for apps and trainers, with 17 backend tests in total
 Signed-out visitors open a sample workspace with invented data. Work before the
 first commit is dated from file modification times.
 
-### 2026-12-23 - working tree
+### 2026-12-23 - 01337c4
 Trained the first real model through Retort. The data is 500 questions that bank
 customers asked, each filed by a person under one of 12 card topics (Banking77,
 PolyAI, CC BY 4.0). Qwen3-0.6B answered them untrained, people's topics
@@ -85,3 +85,7 @@ laptop processor, with no GPU (`trainer/learn.py`, `trainer/banking77.py`,
 What that does not show: with 100 questions the true score is likely between 83%
 and 94%, three of them closely reword a training question, and the comparison is
 with the same small model before training, not with a large rented one.
+
+### 2026-12-23 - working tree
+Deployed the backend to a production Convex deployment with the invented sample
+workspace. The website is not online yet, and sign-in is off there (`convex/`).

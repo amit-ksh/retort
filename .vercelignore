@@ -1,0 +1,8 @@
+/.gpu/
+/.convex/
+/trainer/
+/art/
+/node_modules/
+/.next/
+.env*
+.git
