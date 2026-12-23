@@ -79,7 +79,7 @@ const RESULT = {
   busy: () => json(503, { error: "Busy. Send this again in a moment." }),
   stopped: () => json(410, { error: "This run was cancelled or given to another trainer." }),
   missing: () => json(404, { error: "Nothing in this workspace has that id." }),
-  unserved: () => json(409, { error: "No model can answer for this workflow yet. Host its approved model, or connect Hedra." }),
+  unserved: () => json(409, { error: "No model can answer for this workflow yet. Keep calling your own model and send the answers to /v1/traces." }),
   locked: () => json(409, { error: "This record is already part of a dataset or release." }),
 };
 

@@ -33,6 +33,7 @@ type Env = {
   readonly ASSEMBLYAI_API_KEY: string | undefined;
   readonly DAYTONA_API_KEY: string | undefined;
   readonly HEDRA_API_KEY: string | undefined;
+  readonly HEDRA_ON: string | undefined;
   readonly SAMPLE_ALLOWS: string | undefined;
   readonly SAMPLE_MODE: string | undefined;
   readonly SAMPLE_RESET: string | undefined;

@@ -16,6 +16,7 @@ const MAX_MB = 20;
 /** Adds a phone call. AssemblyAI writes it down with names and numbers removed. */
 export function AddCall({ workflows }: { workflows: { _id: Id<"workflows">; name: string }[] }) {
   const calls = useQuery(api.calls.list);
+  const isSample = useQuery(api.workspace.overview)?.workspace.isSample;
   const uploadUrl = useMutation(api.calls.uploadUrl);
   const add = useMutation(api.calls.add);
   const [open, setOpen] = useState(false);
@@ -60,6 +61,12 @@ export function AddCall({ workflows }: { workflows: { _id: Id<"workflows">; name
         description="AssemblyAI writes it down and removes names, addresses and account numbers. The recording is deleted from both services afterwards."
       >
         <form onSubmit={submit} className="space-y-4">
+          {isSample && (
+            <p className="pix bg-sunken px-4 py-3 [--p:3px]">
+              <strong className="font-medium">This sample is public.</strong> Anyone can read what is said in the call, so do
+              not add a real one.
+            </p>
+          )}
           <Field label={`Recording, up to ${MAX_MB} MB`}>
             <Input name="file" type="file" accept="audio/*,video/*" required className="h-auto py-2.5" />
           </Field>

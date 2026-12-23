@@ -2,6 +2,7 @@
 
 import { useQuery } from "convex/react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { api } from "../../../convex/_generated/api";
 
 const FEATURES = [
@@ -10,7 +11,19 @@ const FEATURES = [
   { id: "rented", name: "Large models", partner: "Hedra", text: "Answers until yours is approved, and shows how close yours comes." },
   { id: "hosting", name: "Hosting", partner: "Hedra", text: "Serves an approved model on a GPU you rent by the hour." },
 ] as const;
-const LABEL = { ready: "Ready", "no key": "Not set up", "off in the sample": "Off in the sample" };
+const LABEL = { ready: "Ready", "coming soon": "Coming soon", "no key": "Not set up", "off in the sample": "Off in the sample" };
+
+/** A feature that is on its way: its button, switched off. */
+export function ComingSoon({ children }: { children: string }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <Button size="sm" variant="soft" disabled>
+        {children}
+      </Button>
+      <Badge>Coming soon</Badge>
+    </span>
+  );
+}
 
 /** What each partner adds, and whether it can be used here. */
 export function Partners() {

@@ -22,7 +22,7 @@ const BREAKS: [glyph: GlyphName, what: string, effect: string, back: string][] =
   ["layers", "Convex goes down", "Capture stops. Live answers carry on.", "Your app retries with the same id, and nothing is stored twice."],
   ["cloud", "The rented model goes down", "Workflows you do not own yet fail, as they would without Retort.", "Your provider recovers."],
   ["chip", "Training dies halfway", "After ten quiet minutes, the next trainer starts a fresh attempt.", "Late replies from the old attempt are ignored."],
-  ["gate", "A bad model gets promoted", "Your admin sees it in the scores or the queue.", "One click retires it. The next request already goes elsewhere."],
+  ["gate", "A bad model gets promoted", "Your admin sees it in the scores or the queue.", "One click retires it."],
 ];
 
 const TRUST: [glyph: GlyphName, risk: string, answer: string, built: boolean][] = [
@@ -82,8 +82,8 @@ export default function ArchitecturePage() {
           ))}
         </ol>
         <p className="mt-5 max-w-2xl text-ink-2">
-          Promoting records the approved model. Send your requests to the gateway and it calls that model for you, or keep
-          choosing in your own app.
+          Promoting records the approved model. Your own app chooses which model to call. Soon the
+          gateway can do that for you.
         </p>
       </Part>
 

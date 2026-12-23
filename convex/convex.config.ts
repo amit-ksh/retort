@@ -13,6 +13,8 @@ const app = defineApp({
     ASSEMBLYAI_API_KEY: v.optional(v.string()),
     DAYTONA_API_KEY: v.optional(v.string()),
     HEDRA_API_KEY: v.optional(v.string()),
+    // "true" opens the Hedra features. Until then they say "coming soon".
+    HEDRA_ON: v.optional(v.string()),
     SENTRY_CLIENT_SECRET: v.optional(v.string()),
     SENTRY_WORKSPACE_SLUG: v.optional(v.string()),
     WORKOS_CLIENT_ID: v.optional(v.string()),

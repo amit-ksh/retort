@@ -94,6 +94,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv("SAMPLE_MODE", "");
   vi.stubEnv("SAMPLE_ALLOWS", "");
+  vi.stubEnv("HEDRA_ON", "true");
   vi.stubEnv("WORKOS_CLIENT_ID", "client_test");
   for (const key of ["ASSEMBLYAI_API_KEY", "DAYTONA_API_KEY", "HEDRA_API_KEY"]) vi.stubEnv(key, "");
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -124,6 +125,25 @@ describe("who may spend", () => {
     await expect(t.action(api.hosting.offers, {})).rejects.toThrow("switched off in the public sample");
     vi.stubEnv("SAMPLE_ALLOWS", "calls, rented");
     expect(await t.query(api.workspace.partners, {})).toMatchObject({ rented: "ready", hosting: "off in the sample" });
+  });
+
+  test("the Hedra features stay closed until they are opened, even with a key", async () => {
+    const { t, as, evaluatedRun } = await setup();
+    const runId = await evaluatedRun();
+    const admin = as("org_a", "admin");
+    const fetched = vi.fn();
+    vi.stubGlobal("fetch", fetched);
+    vi.stubEnv("HEDRA_API_KEY", "k");
+    vi.stubEnv("HEDRA_ON", "");
+    vi.stubEnv("SAMPLE_ALLOWS", "calls,checks,rented,hosting");
+    expect(await admin.query(api.workspace.partners, {})).toMatchObject({ rented: "coming soon", hosting: "coming soon" });
+    await expect(admin.mutation(api.checks.compare, { runId, model: "big" })).rejects.toThrow("coming soon");
+    await expect(admin.action(api.checks.models, {})).rejects.toThrow("coming soon");
+    await expect(admin.action(api.hosting.offers, {})).rejects.toThrow("coming soon");
+    await t.mutation(internal.seed.run, {});
+    vi.stubEnv("SAMPLE_MODE", "true");
+    expect(await t.query(api.workspace.partners, {})).toMatchObject({ rented: "coming soon", hosting: "coming soon" });
+    expect(fetched).not.toHaveBeenCalled();
   });
 
   test("the sample has a daily allowance", async () => {

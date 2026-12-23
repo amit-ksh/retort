@@ -17,9 +17,13 @@ export type Feature = keyof typeof KEYS;
 export const FEATURES = Object.keys(KEYS) as Feature[];
 
 type Workspace = Pick<Doc<"workspaces">, "_id" | "isSample">;
-export type FeatureState = "ready" | "no key" | "off in the sample";
+export type FeatureState = "ready" | "coming soon" | "no key" | "off in the sample";
+
+// Written, but never run with a real model. HEDRA_ON opens them.
+const COMING_SOON: Feature[] = ["rented", "hosting"];
 
 export function featureState(workspace: Workspace, feature: Feature): FeatureState {
+  if (COMING_SOON.includes(feature) && process.env.HEDRA_ON !== "true") return "coming soon";
   if (!process.env[KEYS[feature]]) return "no key";
   const allowed = (process.env.SAMPLE_ALLOWS ?? "").split(",").map((name) => name.trim());
   return workspace.isSample && !allowed.includes(feature) ? "off in the sample" : "ready";
@@ -27,6 +31,7 @@ export function featureState(workspace: Workspace, feature: Feature): FeatureSta
 
 export function requireFeature(workspace: Workspace, feature: Feature) {
   const state = featureState(workspace, feature);
+  if (state === "coming soon") throw new ConvexError("This is coming soon.");
   if (state === "no key") throw new ConvexError(`This needs ${KEYS[feature]}, which is not set in Convex.`);
   if (state !== "ready") throw new ConvexError("This is switched off in the public sample, because it costs money to run.");
 }

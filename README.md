@@ -76,7 +76,7 @@ Each feature stays off until its key is set in Convex. **Connect** shows which o
 |---|---|---|
 | `ASSEMBLYAI_API_KEY` | **Traces**, "Add a call": a phone recording becomes a trace with names and numbers removed. The recording and AssemblyAI's transcript are deleted | Yes, one made-up call |
 | `DAYTONA_API_KEY` | **Runs**, "Add your own check": your Python scores the answers in a throwaway sandbox and becomes a gate | Yes, on 100 answers |
-| `HEDRA_API_KEY` | **Runs**, "Ask a large model" and hosting on a rented GPU, plus the gateway at `POST /v1/chat/completions` | No. It needs a funded Hedra account |
+| `HEDRA_API_KEY` | **Runs**, "Ask a large model" and hosting on a rented GPU, plus the gateway at `POST /v1/chat/completions`. Shown as "Coming soon" until `HEDRA_ON` is `true` in Convex | No. It needs a funded Hedra account |
 
 Put the keys in `.env.local`, then copy them into Convex. The script prints their names only:
 

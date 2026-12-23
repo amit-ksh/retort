@@ -32,6 +32,7 @@ function CopyButton({ text }: { text: string }) {
 
 export default function ConnectPage() {
   const keys = useQuery(api.workspace.listKeys);
+  const partners = useQuery(api.workspace.partners);
   const createKey = useAction(api.workspace.createKey);
   const revokeKey = useMutation(api.workspace.revokeKey);
   const [secret, setSecret] = useState<{ kind: "app" | "trainer"; key: string }>();
@@ -86,8 +87,7 @@ python trainer/train.py`;
   return (
     <>
       <PageTitle title="Connect your app" scene="clouds">
-        Send each model call to Retort after it happens, and Retort is never in the path of a live request. Or let the
-        gateway choose the model for you.
+        Send each model call to Retort after it happens, and Retort is never in the path of a live request.
       </PageTitle>
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <div className="grid gap-4">
@@ -195,14 +195,14 @@ python trainer/train.py`;
         <section className="scope-dark pix tex-deep min-w-0 p-6 text-ink sm:p-8">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-display text-2xl font-semibold tracking-tight">4. Or use the gateway</h2>
-            <CopyButton text={gateway} />
+            {partners?.rented === "coming soon" ? <Badge>Coming soon</Badge> : <CopyButton text={gateway} />}
           </div>
           <pre className="payload overflow-x-auto bg-black/30 p-5" tabIndex={0}>
             {gateway}
           </pre>
           <p className="mt-4 text-ink-2">
-            It speaks OpenAI’s format, and the model is the name of your workflow. The hosted model answers. If it fails or
-            takes over ten seconds, the rented one does. Every answer becomes a trace.
+            One address that picks the model for you, in OpenAI’s format. Your hosted model answers. If it fails or takes over
+            ten seconds, the rented one does. Every answer becomes a trace.
           </p>
         </section>
         </div>

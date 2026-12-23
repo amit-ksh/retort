@@ -42,7 +42,7 @@ A team in a regulated business (insurance, banking, health) that:
 
 ## Built, but not run for real
 
-These are tested against a stand-in for Hedra only. Our Hedra account has no credit.
+These are tested against a stand-in for Hedra only, because our Hedra account has no credit. The app shows them as "Coming soon", and the server refuses them until `HEDRA_ON` is `true`.
 
 - Comparing an owned model with a large rented one on the same held-back questions
 - Hosting an approved model on a rented GPU, with an end time, a stop after 15 quiet minutes, and a stop when it is retired

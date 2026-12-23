@@ -3,6 +3,7 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState, type FormEvent } from "react";
+import { ComingSoon } from "@/components/app/partners";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { ErrorNote } from "@/components/ui/feedback";
@@ -144,7 +145,8 @@ export function Checks({ run }: { run: Run }) {
   const open = run.status === "evaluated";
   const canGrade = open && data.graders === "ready" && data.hasAnswers;
   const canCompare = open && data.rented === "ready" && run.tests > 0;
-  if (!canGrade && !canCompare && data.checks.length === 0) return null;
+  const soon = open && data.rented === "coming soon" && run.tests > 0;
+  if (!canGrade && !canCompare && !soon && data.checks.length === 0) return null;
   return (
     <section className="mt-6 border-t-2 border-line pt-5" aria-label="More tests">
       {data.checks.length > 0 && (
@@ -160,6 +162,7 @@ export function Checks({ run }: { run: Run }) {
       <div className="flex flex-wrap gap-2">
         {canGrade && <OwnCheck run={run} lastCode={data.lastCode} />}
         {canCompare && <Compare run={run} />}
+        {soon && <ComingSoon>Ask a large model</ComingSoon>}
       </div>
     </section>
   );

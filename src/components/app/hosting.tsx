@@ -3,6 +3,7 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState, type FormEvent } from "react";
+import { ComingSoon } from "@/components/app/partners";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { ErrorNote } from "@/components/ui/feedback";
@@ -93,7 +94,7 @@ export function Hosting({ run }: { run: Run }) {
   const data = useQuery(api.hosting.list);
   const stop = useMutation(api.hosting.stop);
   const [error, setError] = useState("");
-  if (!data || run.status !== "promoted" || (data.state !== "ready" && !data.hosts.length)) return null;
+  if (!data || run.status !== "promoted" || (data.state !== "ready" && data.state !== "coming soon" && !data.hosts.length)) return null;
   const host = data.hosts.find((h) => h.runId === run._id);
   const live = host?.status === "starting" || host?.status === "ready";
   return (
@@ -115,6 +116,8 @@ export function Hosting({ run }: { run: Run }) {
         <Button size="sm" variant="soft" onClick={() => stop({ id: host._id }).catch((e) => setError(errorText(e)))}>
           Stop hosting
         </Button>
+      ) : data.state === "coming soon" ? (
+        <ComingSoon>Host this model</ComingSoon>
       ) : run.shared ? (
         data.state === "ready" && <Host run={run} />
       ) : (
