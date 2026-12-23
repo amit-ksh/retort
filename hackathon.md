@@ -4,7 +4,7 @@
 - **Event:** Build Break
 - **What it does:** Turns production model calls and human corrections into versioned training sets, then blocks a small open-weight model from replacing the rented one until it clears every quality gate.
 - **Live app:** https://hidden-otter-205.convex.site
-- **Repo:** private
+- **Repo:** https://github.com/amit-ksh/retort
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://hidden-otter-205.convex.cloud
 - **Components:** @convex-dev/rate-limiter, @convex-dev/static-hosting

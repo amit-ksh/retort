@@ -12,6 +12,8 @@ The visual version is served at `/architecture`. **Built** means it is in this r
 
 ## 2. Parts
 
+![Map of the system, from your app to your own model](images/map.webp)
+
 | Part | Job | Runs on | State |
 |---|---|---|---|
 | Web app | Review, datasets, runs, audit | Next.js 16 | Built |
@@ -55,6 +57,41 @@ App calls its model, then posts the call to `/v1/traces`. The key decides the wo
 
 Shadow is planned. Serving is built but not run. Promoting records the approved model, and moves traffic only for apps that use the gateway once that model is hosted. Teams that train somewhere else can still post scores to `/v1/evaluations`.
 
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> Draft
+  Draft --> Queued: admin presses Train
+  Queued --> Training: a trainer claims it
+  Training --> Training: silent for ten minutes, another trainer takes over
+  Training --> Failed: error
+  Training --> Evaluated: scores posted
+  Evaluated --> Promoted: every gate passed
+  Promoted --> Retired: admin retires it
+  Retired --> Promoted: promoted again
+```
+
+```mermaid
+sequenceDiagram
+  participant P as Admin
+  participant R as Retort (Convex)
+  participant T as Trainer (your machine)
+  P->>R: Train, with a target score
+  T->>R: Any work?
+  R-->>T: Dataset, base model, attempt number
+  loop While training
+    T->>R: Progress
+  end
+  T->>R: Scores, and its answers to the held-back questions
+  R->>R: Gate is the target, or the rented model's score if higher
+  P->>R: Promote
+  alt One gate missed
+    R-->>P: Refused
+  else All passed
+    R-->>P: Approved, and written to the audit log
+  end
+```
+
 Trainers ask for work, so they need no open port. Every report carries the run name and an attempt number. A trainer that is silent for ten minutes loses the run to the next one that asks, and a report with an old attempt number gets a 410.
 
 One prompt in five is held back to test on, chosen by the hash of the prompt, so a question never moves from the test side to the training side. The trainer reports scores and Retort sets the bar: the target the admin chose, or the rented model's own score if that is higher.
@@ -74,6 +111,24 @@ Some providers forbid training on their models' output. Each model starts out bl
 3. On an error or a missed deadline, call the rented model instead.
 4. Return the answer, then record the trace in the background.
 
+```mermaid
+sequenceDiagram
+  participant A as Your app
+  participant G as Gateway
+  participant O as Your hosted model
+  participant L as Large rented model
+  A->>G: Question
+  G->>O: Ask, ten second limit
+  alt It answers
+    O-->>G: Answer
+  else Error or too slow
+    G->>L: Ask, on your Hedra key
+    L-->>G: Answer
+  end
+  G-->>A: Answer
+  G->>G: Record the trace in the background
+```
+
 The gateway is optional. Without it, capture works the same and the customer's app picks the model.
 
 ## 4. Data
@@ -92,6 +147,7 @@ The gateway is optional. Without it, capture works the same and the customer's a
 | `checks` | A customer's check or a comparison with a large model, and its score |
 | `calls` | Phone calls being written down. Never the audio or the unredacted text |
 | `hosts` | Hosted models: GPU, price, end time and state |
+| `partnerKeys` | A customer's own Hedra key, encrypted. Only its last four characters can be read back |
 | `apiKeys` | SHA-256 hash only. App keys send, trainer keys read datasets and post scores |
 | `auditEvents` | Insert only |
 
@@ -108,6 +164,7 @@ Weights stay on the trainer. The run records their folder and SHA-256. With `--s
 | Skipping quality checks | Gates run inside the promote transaction | Built |
 | Hostile check code | Runs in a throwaway Daytona sandbox with no Retort secrets. Retort asks for the network to be off. Daytona's first two tiers refuse that and allow some addresses, so the check tests it and shows the result | Built |
 | Visitors spending money | Paid features are off in the public sample unless named in `SAMPLE_ALLOWS`, then limited to 20 uses a day | Built |
+| A customer's Hedra key leaking | Encrypted with a secret that is not in the database, never returned, and only opened inside the job that uses it. In the public sample it works in one browser only | Built |
 | A forgotten GPU | An end time, a stop after 15 quiet minutes, and a stop on retire | Built, not run |
 | Names and addresses in phone calls | AssemblyAI removes them before Retort stores the text | Built |
 | Leaked app key | It can only send. Reading a dataset takes a trainer key | Built |

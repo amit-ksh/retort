@@ -1,8 +1,81 @@
 # Retort
 
-**Try it:** https://hidden-otter-205.convex.site (a sample workspace: one real training run, the rest invented)
+**Turn rented AI into a model you own.** Your team already fixes the answers your AI gets wrong. Retort turns those fixes into training data, trains a small open-weight model on your own machine, and refuses to approve it until it passes every test you set.
 
-Turn rented AI into a model you own. Retort turns production traces and human corrections into training sets, then checks a small open-weight model against the rented one before it takes traffic.
+**[Try the live sample](https://hidden-otter-205.convex.site/app)** | **[Architecture](docs/ARCHITECTURE.md)** | **[What is built and what is not](docs/SCOPE.md)**
+
+[![Play the 70 second launch film](docs/images/film.webp)](https://hidden-otter-205.convex.site/#film)
+
+The film is also in this repository: [`public/video/retort-launch.mp4`](public/video/retort-launch.mp4). Voice by [elevenlabs.io](https://elevenlabs.io).
+
+## One real result
+
+We trained Qwen3-0.6B on 400 bank questions, on a laptop, in 97 minutes. Then it answered 100 questions it had never seen.
+
+| | Right topic, out of 100 |
+|---|---|
+| Before training | 29 |
+| After training | **90** |
+
+This compares the small model with itself, not with a large rented model. The questions are from [Banking77](https://huggingface.co/datasets/PolyAI/banking77) (PolyAI, CC BY 4.0).
+
+## How it works
+
+| | |
+|---|---|
+| ![Review screen: a phone call with the caller's name, phone number and email removed](docs/images/review.webp) | **1. Fix the answers.** Send Retort the answers your AI gives, or a phone call. Names and numbers are removed first. Your people accept what is right and rewrite what is wrong. |
+| ![Datasets screen: reviewed answers waiting to be built into a dataset](docs/images/datasets.webp) | **2. Bottle the lessons.** Reviewed answers become a dataset that never changes. Its SHA-256 fingerprint shows exactly what a model learned from. |
+| ![Runs screen: the trained model cleared both of its gates](docs/images/runs.webp) | **3. Train and prove it.** Your own machine does the training. The model is then tested on questions held back from it. If it misses one gate, nobody can promote it. |
+| ![Overview screen: 34% of last week's answers came from owned models](docs/images/overview.webp) | **4. Watch the water rise.** The overview shows how much of your AI is really yours. |
+
+The pictures show the public sample workspace. Its bank questions run is real, and the other companies, calls and numbers are invented.
+
+## Architecture
+
+![Map of the system: your app, phone calls and errors flow into ingest, review, datasets, the job queue, the trainer, scoring and gates, and end at your model](docs/images/map.webp)
+
+You can [step through this map](https://hidden-otter-205.convex.site/architecture) one connection at a time. The same system as a diagram:
+
+```mermaid
+flowchart LR
+  app["Your app"] -->|"answers, after the fact"| ingest
+  phone["Phone calls"] --> aai["AssemblyAI<br/>removes names and numbers"] --> ingest
+  sentry["Sentry alerts"] --> ingest
+
+  subgraph convex["Convex: data, API, permissions, live site"]
+    ingest["Ingest<br/>check, redact, store"] --> review["Review<br/>your people"]
+    review --> datasets["Datasets<br/>frozen, fingerprinted"]
+    datasets --> queue["Job queue"]
+    gates{"Every gate<br/>passed?"} -->|yes| approved["Approved model"]
+    gates -->|no| blocked["Cannot be promoted"]
+  end
+
+  queue -->|"asks for work"| trainer["Trainer<br/>your own machine"]
+  trainer -->|"scores and answers"| gates
+  daytona["Daytona<br/>your own Python checks"] --> gates
+
+  approved -.-> gateway["Gateway"]
+  app -.-> gateway
+  gateway -.->|"first"| owned["Your model<br/>on a rented GPU"]
+  gateway -.->|"if that fails"| rented["Large model<br/>your Hedra key"]
+```
+
+Solid lines have run for real, except Sentry, which was tested with a locally signed alert. Dotted lines are built and tested against a stand-in, but have not run with a funded Hedra account.
+
+- **Your app never waits for Retort.** It reports answers after giving them.
+- **The weights stay with you.** The trainer asks for work, so it can sit behind your firewall.
+- **The server decides, not the browser.** Workspace, role and gates are checked inside every Convex function.
+
+| Partner | What it does here |
+|---|---|
+| [Convex](https://convex.dev) | Database, API, scheduling, file storage, live updates, and it serves the site |
+| [WorkOS](https://workos.com) | Sign-in, organizations and roles. Off on the live sample |
+| [AssemblyAI](https://assemblyai.com) | Writes phone calls down with personal details removed |
+| [Daytona](https://daytona.io) | Runs a customer's own scoring code in a throwaway sandbox |
+| [Sentry](https://sentry.io) | Links a production error to the answer that caused it |
+| [Hedra](https://hedra.com) | Large models and rented GPUs, on the customer's own key |
+
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) has the data model, trust boundaries, failure cases and limits.
 
 ## Run it
 
@@ -66,7 +139,7 @@ You need Python 3.11 or newer. An NVIDIA GPU is much faster, but the processor w
 
 The weights are saved in `trainer/out/` and are not uploaded. The answers to the test questions go to Retort, so you can check them again later. Add `--share` to also upload the small trained part (the adapter), which hosting needs.
 
-To try it on real questions, download [Banking77](https://huggingface.co/datasets/PolyAI/banking77) (PolyAI, CC BY 4.0), set `RETORT_APP_KEY` to an app key, and run `python trainer/banking77.py <folder with train.parquet>`. Our run took Qwen3-0.6B from 29 to 90 right out of 100 held-back questions. That compares the small model with itself before training, not with a large rented model.
+To repeat our result, download [Banking77](https://huggingface.co/datasets/PolyAI/banking77), set `RETORT_APP_KEY` to an app key, and run `python trainer/banking77.py <folder with train.parquet>`.
 
 ## Connect the optional partners
 

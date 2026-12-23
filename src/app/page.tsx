@@ -56,7 +56,7 @@ export default function Home() {
       </section>
 
       <main>
-        <section className={`${wrap} pt-24 sm:pt-32`}>
+        <section id="film" className={`${wrap} scroll-mt-6 pt-24 sm:pt-32`}>
           <h2 className={`${heading} mb-10 max-w-4xl`}>Watch a small model learn the job</h2>
           <Film />
         </section>
