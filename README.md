@@ -47,10 +47,10 @@ The first person to sign in names a workspace and becomes its admin. That also a
 
 ## Train a model
 
-You need an NVIDIA GPU and Python 3.11 or newer.
+You need Python 3.11 or newer. An NVIDIA GPU is much faster, but the processor works for a small model: 400 short examples took 97 minutes on a laptop.
 
 1. On **Connect**, create a trainer key.
-2. On the GPU machine, install a CUDA build of [PyTorch](https://pytorch.org/get-started/locally/), then:
+2. On the machine that will train, install [PyTorch](https://pytorch.org/get-started/locally/) (a CUDA build if it has an NVIDIA GPU), then:
 
    ```bash
    pip install -r trainer/requirements.txt
@@ -63,6 +63,8 @@ You need an NVIDIA GPU and Python 3.11 or newer.
 3. On **Datasets**, build a dataset and plan a run. On **Runs**, press **Train**. It takes about 50 reviewed traces.
 
 The weights and every test answer are saved in `trainer/out/`. They are not uploaded.
+
+To try it on real questions, download [Banking77](https://huggingface.co/datasets/PolyAI/banking77) (PolyAI, CC BY 4.0), set `RETORT_APP_KEY` to an app key, and run `python trainer/banking77.py <folder with train.parquet>`. Our run took Qwen3-0.6B from 29 to 90 right out of 100 held-back questions. That compares the small model with itself before training, not with a large rented model.
 
 ## Read next
 

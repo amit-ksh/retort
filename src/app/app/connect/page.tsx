@@ -175,7 +175,7 @@ python trainer/train.py`;
             {trainer}
           </pre>
           <p className="mt-4 text-ink-2">
-            Run this on any machine with an NVIDIA GPU. It asks Retort for work, so it can sit behind your firewall, and
+            Run this on your own machine. An NVIDIA GPU is much faster, but small models train without one. It asks Retort for work, so it can sit behind your firewall, and
             the finished weights never leave it.
           </p>
         </section>

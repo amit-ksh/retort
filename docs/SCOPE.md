@@ -20,7 +20,7 @@ A team in a regulated business (insurance, banking, health) that:
 | Redact | Structured identifiers are removed before the write. | Retort |
 | Correct | A person accepts, fixes or discards the answer. | Reviewer |
 | Teach | Reviewed traces freeze into a versioned SFT or DPO dataset. | Reviewer |
-| Train | A trainer on the company's own GPU learns from the dataset. | Trainer, admin |
+| Train | A trainer on the company's own machine learns from the dataset. | Trainer, admin |
 | Prove | The trainer reports scores on questions it never saw. A run below any gate cannot be promoted. | Trainer, admin |
 
 ## What is built
@@ -33,7 +33,7 @@ A team in a regulated business (insurance, banking, health) that:
 - Append-only audit log, three roles, and tenant isolation covered by tests
 - Sign-in with WorkOS: a new person names a workspace and becomes its admin. Used with a live WorkOS staging account
 - Source check: a model's answers cannot train anything until an admin clears it
-- Training from the Runs page, on any NVIDIA GPU that runs `trainer/`. The whole path is tested with a stand-in for the model; no real model has been trained yet
+- Training from the Runs page, on any machine that runs `trainer/`. The first real run took Qwen3-0.6B from 29 to 90 right out of 100 held-back bank questions, on a laptop processor
 - Rate limits per workspace, and separate keys for apps and trainers
 - Landing page with original dithered artwork, design system, animated logo, light and dark themes
 
@@ -65,8 +65,8 @@ Hedra does describe sovereign deployment, through its sales team.
 
 ## Order of work
 
-1. One real run on a GPU
-2. Deploy Convex and the site
+1. Deploy Convex and the site
+2. A run on a GPU, against a large rented model
 3. Retraining on new corrections, and rollback
 4. Daytona graders
 5. A gateway endpoint that sends each request to the approved model

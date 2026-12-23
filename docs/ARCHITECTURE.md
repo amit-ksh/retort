@@ -22,7 +22,7 @@ The visual version is served at `/architecture`. **Built** means it is in this r
 | Call intake | Turn phone calls into redacted traces | AssemblyAI | Planned |
 | Source check | Keep a model's answers out of training until an admin clears it | Convex | Built |
 | Job queue | Hand runs to trainers, track attempts, replace a silent trainer | Convex | Built |
-| Trainer | Fine-tune the base model on one dataset and score it on held-out questions | Any NVIDIA GPU, `trainer/` | Built. Not yet run on a GPU: tested with a stand-in for the model |
+| Trainer | Fine-tune the base model on one dataset and score it on held-out questions | Any NVIDIA GPU, or the processor for small models, `trainer/` | Built. Trained Qwen3-0.6B on a laptop processor. Not yet run on a GPU |
 | Graders | Score both models with the customer's own checks | Daytona sandbox | Planned |
 | Gateway | Send each request to the approved model | Next.js route on Vercel | Planned |
 | Rented model | Answer until an owned model is approved | Hedra chat API, or any OpenAI-compatible API | Planned |
@@ -177,7 +177,7 @@ Bodies are JSON, at most 128 KB. `/v1` routes take `Authorization: Bearer rt_…
 
 ## 12. Build order
 
-1. One real model and one real score on a GPU, then deploy
+1. Deploy. The first real model and score are done, on a processor
 2. Retraining when enough new corrections arrive, and one-click rollback
 3. Daytona graders
 4. Gateway with fallback, then shadow traffic
