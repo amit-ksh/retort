@@ -13,15 +13,15 @@
 - **Auth:** WorkOS, verified by Convex; off on the live site, which shows the sample workspace
 - **AI models:** Qwen/Qwen3-0.6B, fine-tuned with LoRA by `trainer/`
 - **Started:** 2026-12-23T07:34:27Z
-- **Last updated:** 2026-12-23T16:51:09Z
+- **Last updated:** 2026-12-23T16:56:35Z
 
 ## Partner evidence
 
 - **Convex:** schema, live queries, mutations, an action that mints API keys, and the HTTP ingest API (`convex/schema.ts`, `convex/http.ts`, `convex/ingest.ts`, `convex/traces.ts`, `convex/datasets.ts`, `convex/runs.ts`, `convex/jobs.ts`)
 - **Sentry:** signed issue-alert webhook that attaches an error to the trace that caused it; off until `SENTRY_CLIENT_SECRET` is set, and tested only with a locally signed payload (`convex/http.ts`, `convex/ingest.ts`, `convex/lib/contracts.ts`)
 - **WorkOS:** AuthKit sign-in, organizations as workspaces, and roles read from the access token; used with a live WorkOS staging account (`src/proxy.server.ts`, `convex/auth.config.ts`, `convex/account.ts`, `convex/lib/workos.ts`)
-- **AssemblyAI:** turns a phone recording into a trace with names and numbers removed, then deletes the transcript; off until `ASSEMBLYAI_API_KEY` is set, and run for real with one made-up call (`convex/calls.ts`, `src/components/app/calls.tsx`)
-- **Daytona:** runs a customer's own Python check in a throwaway sandbox and uses the score as a gate; off until `DAYTONA_API_KEY` is set, and run for real on 100 answers (`convex/lib/daytona.ts`, `convex/checks.ts`)
+- **AssemblyAI:** turns a phone recording into a trace with names and numbers removed, then deletes the transcript; off until `ASSEMBLYAI_API_KEY` is set, and run for real with a made-up call, locally and on the live site (`convex/calls.ts`, `src/components/app/calls.tsx`)
+- **Daytona:** runs a customer's own Python check in a throwaway sandbox and uses the score as a gate; off until `DAYTONA_API_KEY` is set, and run for real on 100 answers, locally and on the live site (`convex/lib/daytona.ts`, `convex/checks.ts`)
 - **Hedra:** code for comparing with a large model, hosting an approved model on a rented GPU, and a gateway; off until `HEDRA_API_KEY` is set, and tested only against a stand-in because the account has no credit (`convex/lib/hedra.ts`, `convex/hosting.ts`, `convex/gateway.ts`)
 
 ## Log
@@ -120,6 +120,7 @@ the result says so (`convex/checks.ts`, `convex/lib/daytona.ts`).
 
 Also written, but never run with a real model: a comparison with a large Hedra
 model, hosting on a rented GPU, and a gateway that falls back to the large model
-(`convex/hosting.ts`, `convex/gateway.ts`). Paid features are off for visitors to
-the public sample. 36 backend tests in total, 17 of them new and using stand-ins
+(`convex/hosting.ts`, `convex/gateway.ts`). Visitors to the live
+sample can add calls and run checks, up to 20 a day in total; the Hedra features are
+off there. One call and one check were also run on the live site. 36 backend tests in total, 17 of them new and using stand-ins
 for the partners (`convex/partners.test.ts`).
