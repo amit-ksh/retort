@@ -13,7 +13,7 @@
 - **Auth:** WorkOS, verified by Convex; off on the live site, which shows the sample workspace
 - **AI models:** Qwen/Qwen3-0.6B, fine-tuned with LoRA by `trainer/`
 - **Started:** 2026-12-23T07:34:27Z
-- **Last updated:** 2026-12-23T16:56:35Z
+- **Last updated:** 2026-12-23T17:00:51Z
 
 ## Partner evidence
 
@@ -120,7 +120,6 @@ the result says so (`convex/checks.ts`, `convex/lib/daytona.ts`).
 
 Also written, but never run with a real model: a comparison with a large Hedra
 model, hosting on a rented GPU, and a gateway that falls back to the large model
-(`convex/hosting.ts`, `convex/gateway.ts`). Visitors to the live
-sample can add calls and run checks, up to 20 a day in total; the Hedra features are
-off there. One call and one check were also run on the live site. 36 backend tests in total, 17 of them new and using stand-ins
+(`convex/hosting.ts`, `convex/gateway.ts`). One call and one check
+were also run on the live site. Paid features are switched off for its visitors. 36 backend tests in total, 17 of them new and using stand-ins
 for the partners (`convex/partners.test.ts`).
