@@ -3,7 +3,8 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { isTest } from "./datasets";
-import { BANK, BANK_LATENCY_MS, BANK_MODEL, BANK_START, bankPrompt } from "./lib/bank";
+import { closeAll } from "./hosting";
+import { BANK, BANK_LATENCY_MS, BANK_MISSES, BANK_MODEL, BANK_START, bankPrompt } from "./lib/bank";
 import { sha256 } from "./lib/crypto";
 import { runPasses } from "./lib/gates";
 
@@ -100,6 +101,11 @@ export const reset = internalMutation({
     if (process.env.SAMPLE_RESET !== "true") return "Off. Set SAMPLE_RESET to true to turn it on.";
     const old = await findSample(ctx);
     if (old?.isSample) {
+      const workflows = await ctx.db
+        .query("workflows")
+        .withIndex("by_workspace_and_slug", (q) => q.eq("workspaceId", old._id))
+        .take(100);
+      for (const workflow of workflows) await closeAll(ctx, workflow._id); // A rented GPU costs money.
       await ctx.db.patch(old._id, { slug: `sample-until-${Date.now()}` });
       await ctx.scheduler.runAfter(0, internal.seed.sweep, { workspaceId: old._id });
     }
@@ -122,6 +128,10 @@ export const sweep = internalMutation({
       .query("datasets")
       .withIndex("by_workspace_and_createdAt", (q) => q.eq("workspaceId", workspaceId))
       .first();
+    const run = await ctx.db
+      .query("runs")
+      .withIndex("by_workspace_and_name", (q) => q.eq("workspaceId", workspaceId))
+      .first();
     // Keys go first, so nothing new can arrive.
     const batches = [
       () => ctx.db.query("apiKeys").withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
@@ -129,7 +139,17 @@ export const sweep = internalMutation({
       async () =>
         dataset ? ctx.db.query("datasetItems").withIndex("by_dataset", (q) => q.eq("datasetId", dataset._id)).take(STEP) : [],
       async () => (dataset ? [dataset] : []),
-      () => ctx.db.query("runs").withIndex("by_workspace_and_name", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
+      () => ctx.db.query("calls").withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
+      () => ctx.db.query("checks").withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
+      () => ctx.db.query("hosts").withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
+      async () =>
+        run
+          ? ctx.db.query("answers").withIndex("by_run_and_attempt_and_item", (q) => q.eq("runId", run._id)).take(STEP)
+          : [],
+      async () => {
+        if (run?.adapter) await ctx.storage.delete(run.adapter);
+        return run ? [run] : [];
+      },
       () => ctx.db.query("sources").withIndex("by_workspace_and_model", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
       () => ctx.db.query("dailyUsage").withIndex("by_workspace_and_day", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
       () => ctx.db.query("workflows").withIndex("by_workspace_and_slug", (q) => q.eq("workspaceId", workspaceId)).take(STEP),
@@ -336,6 +356,7 @@ async function addBankRun(ctx: MutationCtx, workspaceId: Id<"workspaces">) {
         id: `banking77-${String(n).padStart(3, "0")}`,
         prompt,
         chosen: topic,
+        trained: BANK_MISSES[n] ?? topic,
         rejected: topic === answer ? undefined : answer,
         original: answer,
         test: await isTest(prompt),
@@ -361,7 +382,8 @@ async function addBankRun(ctx: MutationCtx, workspaceId: Id<"workspaces">) {
     createdBy: visitor,
     createdAt: builtAt,
   });
-  for (const { id, prompt, chosen, rejected, original, test, capturedAt, reviewedAt } of items) {
+  const answers: { itemId: Id<"datasetItems">; owned: string }[] = [];
+  for (const { id, prompt, chosen, trained, rejected, original, test, capturedAt, reviewedAt } of items) {
     const corrected = rejected !== undefined;
     const traceId = await ctx.db.insert("traces", {
       workspaceId,
@@ -383,12 +405,13 @@ async function addBankRun(ctx: MutationCtx, workspaceId: Id<"workspaces">) {
       datasetId,
       capturedAt,
     });
-    await ctx.db.insert("datasetItems", { datasetId, traceId, prompt, chosen, rejected, original, test });
+    const itemId = await ctx.db.insert("datasetItems", { datasetId, traceId, prompt, chosen, rejected, original, test });
+    if (test) answers.push({ itemId, owned: trained });
     await log(reviewedAt, app, "trace.override", id);
   }
   await log(builtAt, visitor, "dataset.build", "bank-questions v1");
 
-  await ctx.db.insert("runs", {
+  const runId = await ctx.db.insert("runs", {
     workspaceId,
     workflowId,
     datasetId,
@@ -406,6 +429,7 @@ async function addBankRun(ctx: MutationCtx, workspaceId: Id<"workspaces">) {
     createdBy: visitor,
     createdAt: plannedAt,
   });
+  for (const answer of answers) await ctx.db.insert("answers", { runId, attempt: 1, ...answer });
   await log(plannedAt, visitor, "run.create", run);
   await log(Date.parse("2026-12-23T10:59:36.609Z"), visitor, "run.train", run);
   await log(Date.parse("2026-12-23T11:02:09.941Z"), trainer, "run.start", run);

@@ -39,6 +39,7 @@ export const review = mutation({
     const actor = await requireActor(ctx, "reviewer");
     const trace = await getOwned(ctx, actor, id);
     if (trace.datasetId) throw new ConvexError("This trace is already in a dataset.");
+    if (verdict === "accepted" && !trace.output) throw new ConvexError("There is no answer to accept. Write one.");
 
     let clean: { text: string; count: number } | null = null;
     if (verdict === "corrected") {

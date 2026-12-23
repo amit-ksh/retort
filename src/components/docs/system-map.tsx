@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { Glyph, type GlyphName } from "@/components/brand/glyph";
 import { Scene } from "@/components/brand/scene";
+import type { Built } from "@/components/docs/doc";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -13,20 +14,20 @@ const H = 700;
 const WATER = 510;
 const NODE = { w: 190, h: 92 };
 
-type Node = { x: number; y: number; glyph: GlyphName; title: string; note: string; built?: boolean };
+type Node = { x: number; y: number; glyph: GlyphName; title: string; note: string; built: Built };
 const NODES = {
   app: { x: 40, y: 48, glyph: "home", title: "Your app", note: "Any language", built: true },
-  rented: { x: 270, y: 48, glyph: "cloud", title: "Rented model", note: "Hedra chat API" },
-  calls: { x: 510, y: 48, glyph: "phone", title: "Phone calls", note: "AssemblyAI" },
+  rented: { x: 270, y: 48, glyph: "cloud", title: "Rented model", note: "Hedra chat API", built: "untried" },
+  calls: { x: 510, y: 48, glyph: "phone", title: "Phone calls", note: "AssemblyAI", built: true },
   sentry: { x: 750, y: 48, glyph: "alert", title: "Errors", note: "Sentry", built: true },
-  gateway: { x: 40, y: 244, glyph: "link", title: "Gateway", note: "Picks the model" },
+  gateway: { x: 40, y: 244, glyph: "link", title: "Gateway", note: "Picks the model", built: "untried" },
   ingest: { x: 290, y: 244, glyph: "shield", title: "Ingest", note: "Convex HTTP", built: true },
   review: { x: 530, y: 244, glyph: "rain", title: "Review", note: "Your people", built: true },
   datasets: { x: 770, y: 244, glyph: "layers", title: "Datasets", note: "Frozen copies", built: true },
   runner: { x: 1010, y: 244, glyph: "record", title: "Job queue", note: "Convex", built: true },
-  owned: { x: 40, y: 566, glyph: "flask", title: "Your model", note: "Hedra sandbox" },
+  owned: { x: 40, y: 566, glyph: "flask", title: "Your model", note: "Hedra sandbox", built: "untried" },
   gates: { x: 530, y: 566, glyph: "gate", title: "Gates", note: "Convex", built: true },
-  graders: { x: 770, y: 566, glyph: "people", title: "Scoring", note: "On your trainer", built: true },
+  graders: { x: 770, y: 566, glyph: "people", title: "Scoring", note: "Trainer, Daytona", built: true },
   training: { x: 1010, y: 566, glyph: "chip", title: "Trainer", note: "Your GPU", built: true },
 } satisfies Record<string, Node>;
 type NodeId = keyof typeof NODES;
@@ -49,14 +50,14 @@ const EDGES = {
 } as const;
 type EdgeId = keyof typeof EDGES;
 
-type Step = { edge: EdgeId; title: string; text: string; built?: boolean; broken?: boolean };
+type Step = { edge: EdgeId; title: string; text: string; built: Built; broken?: boolean };
 const FLOWS: { name: string; steps: Step[] }[] = [
   {
     name: "Capture an answer",
     steps: [
       { edge: "app-ingest", built: true, title: "Your app posts the answer", text: "It calls its model first and reports afterwards. If Retort is down, your customers never notice." },
       { edge: "sentry-ingest", built: true, title: "Errors attach to answers", text: "A signed Sentry alert finds the exact answer that broke something and moves it up the queue." },
-      { edge: "calls-ingest", title: "Phone calls count too", text: "AssemblyAI returns transcripts with personal details already removed." },
+      { edge: "calls-ingest", built: true, title: "Phone calls count too", text: "AssemblyAI writes the call down without names or numbers. Then the recording is deleted." },
       { edge: "ingest-review", built: true, title: "A person gets a second look", text: "Emails, phone numbers, cards and SSNs are gone before anything is stored." },
     ],
   },
@@ -66,25 +67,25 @@ const FLOWS: { name: string; steps: Step[] }[] = [
       { edge: "review-datasets", built: true, title: "Reviewed answers are bottled", text: "Copies, not links. A SHA-256 fingerprint proves nothing changed later." },
       { edge: "datasets-runner", built: true, title: "Someone presses Train", text: "The run waits in a queue. Only models cleared for training have answers in it." },
       { edge: "runner-training", built: true, title: "Your GPU picks it up", text: "The trainer asks for work, so it can sit behind your firewall. If it goes quiet, another one takes over." },
-      { edge: "training-graders", built: true, title: "Both models sit the same exam", text: "One question in five was held back from training. Checks you write yourself come later." },
+      { edge: "training-graders", built: true, title: "Both models sit the same exam", text: "One question in five was held back from training. Your own Python checks can run too, in Daytona." },
       { edge: "graders-gates", built: true, title: "Scores meet the gates", text: "Retort sets the bar, not the trainer: your target, or the rented model’s score if that is higher." },
-      { edge: "gates-owned", title: "The model goes to work", text: "An admin promotes it. Below any gate, there is no promotion to give." },
+      { edge: "gates-owned", built: "untried", title: "The model goes to work", text: "An admin promotes it. Below any gate, there is no promotion to give." },
     ],
   },
   {
     name: "Answer a customer",
     steps: [
-      { edge: "app-gateway", title: "A request arrives", text: "The gateway is optional. Your app can also keep calling models directly." },
-      { edge: "gateway-owned", title: "Your model answers", text: "The gateway looks up the approved model and calls it with a deadline." },
-      { edge: "gateway-ingest", title: "The answer becomes a trace", text: "Recorded in the background, after your customer already has the reply." },
+      { edge: "app-gateway", built: "untried", title: "A request arrives", text: "The gateway is optional. Your app can also keep calling models directly." },
+      { edge: "gateway-owned", built: "untried", title: "Your model answers", text: "The gateway looks up the approved model and calls it with a deadline." },
+      { edge: "gateway-ingest", built: "untried", title: "The answer becomes a trace", text: "Recorded in the background, after your customer already has the reply." },
     ],
   },
   {
     name: "Lose the model",
     steps: [
-      { edge: "app-gateway", title: "A request arrives", text: "Same path as always. Your app does not know anything is wrong." },
-      { edge: "gateway-owned", broken: true, title: "Your model does not reply", text: "It fails, or the deadline passes." },
-      { edge: "gateway-rented", title: "The cloud steps in", text: "The gateway sends the same request to the rented model. Your customer gets an answer." },
+      { edge: "app-gateway", built: "untried", title: "A request arrives", text: "Same path as always. Your app does not know anything is wrong." },
+      { edge: "gateway-owned", built: "untried", broken: true, title: "Your model does not reply", text: "It fails, or the deadline passes." },
+      { edge: "gateway-rented", built: "untried", title: "The cloud steps in", text: "The gateway sends the same request to the rented model. Your customer gets an answer." },
     ],
   },
 ];
@@ -145,7 +146,7 @@ export function SystemMap() {
               key={id}
               className={cn(
                 "pix absolute flex flex-col justify-center px-4 transition-colors duration-200 [--p:4px]",
-                down ? "bg-ember text-deep" : on ? "bg-white text-deep" : n.built ? "bg-jade-deep text-white" : "bg-deep-2 text-white",
+                down ? "bg-ember text-deep" : on ? "bg-white text-deep" : n.built === true ? "bg-jade-deep text-white" : "bg-deep-2 text-white",
               )}
               style={{ left: at(n.x, W), top: at(n.y, H), width: at(NODE.w, W), height: at(NODE.h, H) }}
             >
@@ -162,7 +163,7 @@ export function SystemMap() {
               <h3 className="font-display text-[clamp(1.375rem,2.2vw,1.875rem)] leading-tight font-semibold tracking-tight">{step.title}</h3>
               <p className="mt-1.5 text-[clamp(0.9375rem,1.3vw,1.0625rem)] leading-snug">{step.text}</p>
               <p className="mt-2 text-sm font-medium text-[#3d5157]">
-                Step {index + 1} of {steps.length}. {step.built ? "Built today." : "Planned."}
+                Step {index + 1} of {steps.length}. {step.built === true ? "Built." : "Built, not run yet."}
               </p>
             </div>
           </div>
@@ -178,7 +179,7 @@ export function SystemMap() {
       </div>
       <p className="mt-4 hidden flex-wrap gap-x-6 gap-y-2 text-ink-2 lg:flex">
         <span className="flex items-center gap-2"><i className="size-4 bg-jade-deep" /> Built and tested</span>
-        <span className="flex items-center gap-2"><i className="size-4 bg-deep-2 dark:outline-1 dark:outline-line-strong" /> Designed, not built yet</span>
+        <span className="flex items-center gap-2"><i className="size-4 bg-deep-2 dark:outline-1 dark:outline-line-strong" /> Built, but not run with a real model yet</span>
       </p>
 
       {/* Small screens: the same story, top to bottom. */}
@@ -197,7 +198,7 @@ export function SystemMap() {
             </div>
             <h3 className="mt-4 font-display text-2xl leading-tight font-semibold tracking-tight">{s.title}</h3>
             <p className="mt-1.5 text-ink-2">{s.text}</p>
-            <p className="mt-2 text-sm font-medium text-ink-3">{s.built ? "Built today" : "Planned"}</p>
+            <p className="mt-2 text-sm font-medium text-ink-3">{s.built === true ? "Built" : "Built, not run yet"}</p>
           </li>
         ))}
       </ol>

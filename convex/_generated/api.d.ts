@@ -9,8 +9,12 @@
  */
 
 import type * as account from "../account.js";
+import type * as calls from "../calls.js";
+import type * as checks from "../checks.js";
 import type * as crons from "../crons.js";
 import type * as datasets from "../datasets.js";
+import type * as gateway from "../gateway.js";
+import type * as hosting from "../hosting.js";
 import type * as http from "../http.js";
 import type * as ingest from "../ingest.js";
 import type * as jobs from "../jobs.js";
@@ -18,10 +22,14 @@ import type * as lib_access from "../lib/access.js";
 import type * as lib_bank from "../lib/bank.js";
 import type * as lib_contracts from "../lib/contracts.js";
 import type * as lib_crypto from "../lib/crypto.js";
+import type * as lib_daytona from "../lib/daytona.js";
 import type * as lib_gates from "../lib/gates.js";
+import type * as lib_hedra from "../lib/hedra.js";
 import type * as lib_keys from "../lib/keys.js";
 import type * as lib_limits from "../lib/limits.js";
+import type * as lib_partners from "../lib/partners.js";
 import type * as lib_redact from "../lib/redact.js";
+import type * as lib_scoring from "../lib/scoring.js";
 import type * as lib_workos from "../lib/workos.js";
 import type * as runs from "../runs.js";
 import type * as seed from "../seed.js";
@@ -37,8 +45,12 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   account: typeof account;
+  calls: typeof calls;
+  checks: typeof checks;
   crons: typeof crons;
   datasets: typeof datasets;
+  gateway: typeof gateway;
+  hosting: typeof hosting;
   http: typeof http;
   ingest: typeof ingest;
   jobs: typeof jobs;
@@ -46,10 +58,14 @@ declare const fullApi: ApiFromModules<{
   "lib/bank": typeof lib_bank;
   "lib/contracts": typeof lib_contracts;
   "lib/crypto": typeof lib_crypto;
+  "lib/daytona": typeof lib_daytona;
   "lib/gates": typeof lib_gates;
+  "lib/hedra": typeof lib_hedra;
   "lib/keys": typeof lib_keys;
   "lib/limits": typeof lib_limits;
+  "lib/partners": typeof lib_partners;
   "lib/redact": typeof lib_redact;
+  "lib/scoring": typeof lib_scoring;
   "lib/workos": typeof lib_workos;
   runs: typeof runs;
   seed: typeof seed;

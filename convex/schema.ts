@@ -33,6 +33,15 @@ export const gateValidator = v.object({
   minimum: v.number(),
 });
 
+export const callStatus = v.union(v.literal("working"), v.literal("ready"), v.literal("failed"));
+export const checkStatus = v.union(v.literal("running"), v.literal("done"), v.literal("failed"));
+export const hostStatus = v.union(
+  v.literal("starting"),
+  v.literal("ready"),
+  v.literal("stopped"),
+  v.literal("failed"),
+);
+
 export default defineSchema({
   // A workspace is the tenant boundary. Every other table carries workspaceId.
   workspaces: defineTable({
@@ -154,6 +163,8 @@ export default defineSchema({
     // When it was queued, then the last word from the trainer.
     heardAt: v.optional(v.number()),
     result: v.optional(v.object({ untrained: v.number(), tests: v.number(), weights: v.string() })),
+    // A zip of the trained adapter. Only there when the trainer ran with --share.
+    adapter: v.optional(v.id("_storage")),
     createdBy: v.string(),
     createdAt: v.number(),
   })
@@ -161,6 +172,68 @@ export default defineSchema({
     .index("by_workflow_and_status", ["workflowId", "status"])
     .index("by_workspace_and_name", ["workspaceId", "name"])
     .index("by_workspace_and_status_and_heardAt", ["workspaceId", "status", "heardAt"]),
+
+  // What the trained model said to each held-back question, for later checks.
+  answers: defineTable({
+    runId: v.id("runs"),
+    attempt: v.number(),
+    itemId: v.id("datasetItems"),
+    owned: v.string(),
+  }).index("by_run_and_attempt_and_item", ["runId", "attempt", "itemId"]),
+
+  // Work done on a run after training: a customer's own check, run in a Daytona
+  // sandbox, or the same questions put to a rented model on Hedra.
+  checks: defineTable({
+    workspaceId: v.id("workspaces"),
+    workflowId: v.id("workflows"),
+    runId: v.id("runs"),
+    name: v.string(), // The check's name, or the model's
+    kind: v.union(v.literal("grader"), v.literal("rented")),
+    code: v.optional(v.string()),
+    minimum: v.optional(v.number()),
+    status: checkStatus,
+    score: v.optional(v.number()),
+    tests: v.optional(v.number()),
+    offline: v.optional(v.boolean()), // Did the sandbox really have no network?
+    error: v.optional(v.string()),
+    createdBy: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_run", ["runId"])
+    .index("by_workflow_and_kind", ["workflowId", "kind"])
+    .index("by_workspace", ["workspaceId"]),
+
+  // Phone calls on their way to becoming traces. The audio is deleted as soon as
+  // AssemblyAI has it.
+  calls: defineTable({
+    workspaceId: v.id("workspaces"),
+    workflowId: v.id("workflows"),
+    name: v.string(),
+    status: callStatus,
+    traceId: v.optional(v.id("traces")),
+    error: v.optional(v.string()),
+    createdBy: v.string(),
+    createdAt: v.number(),
+  }).index("by_workspace", ["workspaceId"]),
+
+  // Approved models running on rented GPUs.
+  hosts: defineTable({
+    workspaceId: v.id("workspaces"),
+    workflowId: v.id("workflows"),
+    runId: v.id("runs"),
+    status: hostStatus,
+    gpu: v.string(),
+    usdPerHour: v.number(),
+    hours: v.number(),
+    sandbox: v.optional(v.string()),
+    url: v.optional(v.string()),
+    chargedUsd: v.optional(v.number()),
+    error: v.optional(v.string()),
+    createdBy: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_workflow_and_status", ["workflowId", "status"])
+    .index("by_workspace", ["workspaceId"]),
 
   apiKeys: defineTable({
     workspaceId: v.id("workspaces"),

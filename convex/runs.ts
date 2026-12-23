@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { closeAll } from "./hosting";
 import { audit, getOwned, requireActor } from "./lib/access";
 import { runPasses } from "./lib/gates";
 import { compareValidator } from "./schema";
@@ -25,6 +26,8 @@ export const list = query({
         ]);
         return {
           ...r,
+          adapter: undefined,
+          shared: r.adapter !== undefined,
           workflowName: workflow?.name ?? "Deleted workflow",
           rentedModel: workflow?.rentedModel ?? "",
           datasetVersion: dataset?.version ?? 0,
@@ -130,6 +133,10 @@ export const promote = mutation({
     if (!runPasses(run.gates)) {
       throw new ConvexError("This run is below at least one gate, so it cannot be promoted.");
     }
+    const checks = await ctx.db.query("checks").withIndex("by_run", (q) => q.eq("runId", id)).take(200);
+    if (checks.some((c) => c.kind === "grader" && c.status === "running")) {
+      throw new ConvexError("A check is still running on this run. Wait for its score.");
+    }
     const current = await ctx.db
       .query("runs")
       .withIndex("by_workflow_and_status", (q) =>
@@ -137,6 +144,7 @@ export const promote = mutation({
       )
       .take(10);
     for (const r of current) await ctx.db.patch(r._id, { status: "retired" });
+    await closeAll(ctx, run.workflowId);
     await ctx.db.patch(id, { status: "promoted" });
     await ctx.db.patch(run.workflowId, { ownedModel: run.name });
     await audit(ctx, actor.workspace._id, actor.name, "run.promote", run.name);
@@ -149,6 +157,7 @@ export const retire = mutation({
     const actor = await requireActor(ctx, "admin");
     const run = await getOwned(ctx, actor, id);
     if (run.status !== "promoted") throw new ConvexError("This run is not serving.");
+    await closeAll(ctx, run.workflowId);
     await ctx.db.patch(id, { status: "retired" });
     await ctx.db.patch(run.workflowId, { ownedModel: undefined });
     await audit(ctx, actor.workspace._id, actor.name, "run.retire", run.name);

@@ -8,6 +8,11 @@ const app = defineApp({
   env: {
     SAMPLE_MODE: v.optional(v.string()),
     SAMPLE_RESET: v.optional(v.string()),
+    // Which paid features the public sample may use: "calls,checks,rented,hosting".
+    SAMPLE_ALLOWS: v.optional(v.string()),
+    ASSEMBLYAI_API_KEY: v.optional(v.string()),
+    DAYTONA_API_KEY: v.optional(v.string()),
+    HEDRA_API_KEY: v.optional(v.string()),
     SENTRY_CLIENT_SECRET: v.optional(v.string()),
     SENTRY_WORKSPACE_SLUG: v.optional(v.string()),
     WORKOS_CLIENT_ID: v.optional(v.string()),

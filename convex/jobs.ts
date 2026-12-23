@@ -3,6 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/access";
 import { findKey, spendKey } from "./lib/keys";
+import { redact } from "./lib/redact";
 
 // The trainer's side of a run. Trainers ask for work, so they can sit behind a
 // firewall. Each claim gets a new attempt number, and a trainer holding an old
@@ -71,7 +72,7 @@ export const examples = internalQuery({
       // model, never for training.
       examples: page.map((i) =>
         i.test
-          ? { test: true, prompt: i.prompt, chosen: i.chosen, original: i.original }
+          ? { test: true, id: i._id, prompt: i.prompt, chosen: i.chosen, original: i.original }
           : { test: false, prompt: i.prompt, chosen: i.chosen, rejected: i.rejected },
       ),
       cursor: isDone ? null : continueCursor,
@@ -91,16 +92,57 @@ export const progress = internalMutation({
   },
 });
 
+// The trained model's own answers, so a score can be checked again later. Sending
+// a batch twice changes nothing.
+export const answers = internalMutation({
+  args: { ...held, answers: v.array(v.object({ id: v.string(), owned: v.string() })) },
+  handler: async (ctx, { keyHash, run: name, attempt, answers }) => {
+    const key = await spendKey(ctx, keyHash, "trainer");
+    if (typeof key === "string") return key;
+    const run = await heldRun(ctx, key, name, attempt);
+    if (!run) return "stopped" as const;
+    for (const { id, owned } of answers) {
+      const itemId = ctx.db.normalizeId("datasetItems", id);
+      const item = itemId && (await ctx.db.get(itemId));
+      if (!item?.test || item.datasetId !== run.datasetId) return "missing" as const;
+      const row = { runId: run._id, attempt, itemId: item._id, owned: redact(owned).text };
+      const known = await ctx.db
+        .query("answers")
+        .withIndex("by_run_and_attempt_and_item", (q) =>
+          q.eq("runId", run._id).eq("attempt", attempt).eq("itemId", item._id),
+        )
+        .unique();
+      if (known) await ctx.db.replace(known._id, row);
+      else await ctx.db.insert("answers", row);
+    }
+    return "ok" as const;
+  },
+});
+
+export const uploadUrl = internalMutation({
+  args: held,
+  handler: async (ctx, { keyHash, run: name, attempt }) => {
+    const key = await spendKey(ctx, keyHash, "trainer");
+    if (typeof key === "string") return key;
+    if (!(await heldRun(ctx, key, name, attempt))) return "stopped" as const;
+    return { url: await ctx.storage.generateUploadUrl() };
+  },
+});
+
 export const finish = internalMutation({
-  args: { ...held, rented: v.number(), owned: v.number(), untrained: v.number(), weights: v.string() },
-  handler: async (ctx, { keyHash, run: name, attempt, rented, owned, untrained, weights }) => {
+  args: { ...held, rented: v.number(), owned: v.number(), untrained: v.number(), weights: v.string(), adapter: v.optional(v.string()) },
+  handler: async (ctx, { keyHash, run: name, attempt, rented, owned, untrained, weights, adapter }) => {
     const key = await spendKey(ctx, keyHash, "trainer");
     if (typeof key === "string") return key;
     const run = await heldRun(ctx, key, name, attempt);
     if (!run) return "stopped" as const;
     const dataset = await ctx.db.get(run.datasetId);
+    const file = adapter === undefined ? null : ctx.db.system.normalizeId("_storage", adapter);
+    if (adapter !== undefined && !(file && (await ctx.db.system.get(file)))) return "missing" as const;
+    if (run.adapter && run.adapter !== file) await ctx.storage.delete(run.adapter);
     await ctx.db.patch(run._id, {
       status: "evaluated",
+      adapter: file ?? undefined,
       heardAt: undefined,
       // The trainer reports scores. Retort sets the bar: the target a person
       // chose, or the rented model's own score when that is higher.

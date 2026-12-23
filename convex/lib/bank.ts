@@ -13,6 +13,21 @@ const INSTRUCTION =
   "File this bank customer's message under one topic. Topics: card arrival, card delivery estimate, lost or stolen card, card not working, card swallowed, contactless not working, pin blocked, change pin, declined card payment, card payment fee charged, transaction charged twice, refund not showing up. Reply with the topic only.";
 export const bankPrompt = (message: string) => `${INSTRUCTION}\n\nMessage: ${message}`;
 
+// The trained model's answers to the 100 held-back questions. It named the right
+// topic for all but these, listed by row.
+export const BANK_MISSES: Record<number, string> = {
+  45: "lost or stolen card",
+  119: "card not working",
+  165: "pin blocked",
+  172: "lost or stolen card",
+  260: "declined card payment",
+  289: "lost or stolen card",
+  299: "transaction charged twice",
+  342: "card arrival",
+  353: "lost or stolen card",
+  375: "card delivery estimate",
+};
+
 type Row = [
   message: string,
   topic: string, // chosen by a person

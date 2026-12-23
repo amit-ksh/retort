@@ -6,6 +6,7 @@ import { Check, CircleAlert, CircleHelp, PencilLine, ShieldCheck, Trash2 } from 
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AddCall, CallProgress } from "@/components/app/calls";
 import { Loading, PageTitle } from "@/components/app/shell";
 import { Dissolve } from "@/components/brand/dissolve";
 import { Glyph } from "@/components/brand/glyph";
@@ -32,6 +33,9 @@ const SIGNALS = {
   override: { label: "Overridden", Icon: PencilLine, tone: "neutral" },
   low_confidence: { label: "Unsure", Icon: CircleHelp, tone: "neutral" },
 } as const;
+
+// What convex/calls.ts records when a call arrives with no answer yet.
+const NO_MODEL = "no model";
 
 function Signal({ trace }: { trace: Trace }) {
   if (trace.signal === "none") return null;
@@ -96,7 +100,16 @@ function Detail({ trace, onDone }: { trace: Trace; onDone: (verdict: "accepted" 
         )}
         <h2 className="payload ml-auto text-ink-3">{trace.externalId}</h2>
       </header>
-      <p className="max-w-[34ch] px-6 pt-5 font-display text-[clamp(1.625rem,2.5vw,2.25rem)] leading-[1.18] font-semibold tracking-tight whitespace-pre-wrap sm:px-8">
+      <p
+        className={cn(
+          "px-6 pt-5 whitespace-pre-wrap sm:px-8",
+          // A whole phone call at headline size would push the answer off the screen.
+          trace.input.length > 400
+            ? "max-h-[50dvh] max-w-[72ch] overflow-y-auto text-lg leading-relaxed"
+            : "max-w-[34ch] font-display text-[clamp(1.625rem,2.5vw,2.25rem)] leading-[1.18] font-semibold tracking-tight",
+        )}
+        tabIndex={trace.input.length > 400 ? 0 : undefined}
+      >
         {trace.input}
       </p>
       {trace.signalDetail && trace.signal !== "none" && (
@@ -110,14 +123,22 @@ function Detail({ trace, onDone }: { trace: Trace; onDone: (verdict: "accepted" 
           <div className="tex-ember mb-6 h-3" aria-hidden />
           <div className="px-6 sm:px-8">
           <h3 className="flex flex-wrap items-center gap-x-2 font-semibold text-rented-ink">
-            <Glyph name="cloud" /> The rented model said
+            <Glyph name="cloud" /> {trace.model === NO_MODEL ? "No model has answered yet" : "The rented model said"}
           </h3>
           <p className="mt-3 text-xl leading-relaxed break-words whitespace-pre-wrap">
-            {trace.output || <span className="text-ink-2">Nothing. The response was empty.</span>}
+            {trace.output || (
+              <span className="text-ink-2">
+                {trace.model === NO_MODEL
+                  ? "This came from a phone call. Write the answer you want your model to give."
+                  : "Nothing. The response was empty."}
+              </span>
+            )}
           </p>
-          <p className="mt-4 text-sm text-ink-2">
-            {trace.model}, {trace.latencyMs} ms
-          </p>
+          {trace.model !== NO_MODEL && (
+            <p className="mt-4 text-sm text-ink-2">
+              {trace.model}, {trace.latencyMs} ms
+            </p>
+          )}
           </div>
         </section>
         <section className="flex flex-col bg-owned-wash pb-5">
@@ -267,7 +288,9 @@ export default function TracesPage() {
             </option>
           ))}
         </Select>
+        <AddCall workflows={overview.workflows} />
       </div>
+      <CallProgress />
 
       {paging === "LoadingFirstPage" ? (
         <Loading />

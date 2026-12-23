@@ -5,8 +5,7 @@ export async function sha256(text: string): Promise<string> {
   return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
 }
 
-export async function verifyHmac(secret: string, body: string, signature: string) {
-  if (!/^[0-9a-f]{64}$/i.test(signature)) return false;
+export async function hmac(secret: string, body: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
@@ -14,7 +13,12 @@ export async function verifyHmac(secret: string, body: string, signature: string
     false,
     ["sign"],
   );
-  const expected = hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)));
+  return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)));
+}
+
+export async function verifyHmac(secret: string, body: string, signature: string) {
+  if (!/^[0-9a-f]{64}$/i.test(signature)) return false;
+  const expected = await hmac(secret, body);
   let diff = 0;
   for (let i = 0; i < expected.length; i++) {
     diff |= expected.charCodeAt(i) ^ signature.toLowerCase().charCodeAt(i);

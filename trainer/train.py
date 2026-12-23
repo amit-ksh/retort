@@ -1,7 +1,8 @@
 """Asks Retort for a training run, trains it on this machine, and reports the scores.
 
 Set RETORT_URL and RETORT_KEY (a trainer key), then run: python trainer/train.py
-Add --once to stop after one run.
+Add --once to stop after one run. The weights stay on this machine unless you add
+--share, which sends the small trained part to Retort so it can be hosted.
 """
 
 import json
@@ -12,6 +13,7 @@ import time
 import traceback
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
 
 from scoring import score
@@ -46,6 +48,32 @@ class Retort:
                 if wait is None:
                     raise
             time.sleep(wait)
+
+
+def batches(answers, size=100_000):
+    """Splits answers so that each request stays under Retort's 128 KB."""
+    batch, used = [], 0
+    for answer in answers:
+        length = len(json.dumps(answer))
+        if batch and (used + length > size or len(batch) == 25):
+            yield batch
+            batch, used = [], 0
+        batch.append(answer)
+        used += length
+    if batch:
+        yield batch
+
+
+def share(retort, held, out):
+    """Sends the adapter: the part that was trained, without the base model."""
+    parcel = out / "adapter.zip"
+    with zipfile.ZipFile(parcel, "w") as z:
+        for name in ("adapter_config.json", "adapter_model.safetensors"):
+            z.write(out / name, name)
+    url = retort.post("upload", held)["url"]
+    request = urllib.request.Request(url, parcel.read_bytes(), {"Content-Type": "application/zip"})
+    with urllib.request.urlopen(request, timeout=600) as response:
+        return json.loads(response.read())["storageId"]
 
 
 def run_job(retort, job, learn):
@@ -113,6 +141,11 @@ def run_job(retort, job, learn):
         ),
         encoding="utf-8",
     )
+    # Retort keeps the answers too, so a customer's own check can score them later.
+    for batch in batches([{"id": t["id"], "owned": a[:32_000]} for t, a in zip(tests, after, strict=True)]):
+        retort.post("answers", {**held, "answers": batch})
+    if "--share" in sys.argv:
+        scores["adapter"] = share(retort, held, out)
     retort.post("finish", {**held, **scores, "weights": f"{out.relative_to(OUT).as_posix()} sha256:{weights}"})
     print(f"{job['run']}: " + ", ".join(f"{k} {v:.1%}" for k, v in scores.items()), flush=True)
 

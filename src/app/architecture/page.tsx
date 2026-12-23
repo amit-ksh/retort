@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
 import { Glyph, type GlyphName } from "@/components/brand/glyph";
 import { Art } from "@/components/brand/scene";
-import { DocHero, Part, State } from "@/components/docs/doc";
+import { DocHero, Part, State, type Built } from "@/components/docs/doc";
 import { SystemMap } from "@/components/docs/system-map";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Architecture" };
 
-const LIFE: [title: string, text: string, built: boolean][] = [
+const LIFE: [title: string, text: string, built: Built][] = [
   ["Draft", "Pick a dataset, a base model and a method.", true],
   ["Training", "Your GPU picks it up and learns.", true],
   ["Grading", "Both models are scored on the same unseen questions.", true],
   ["Evaluated", "Gates decide whether it may be promoted.", true],
   ["Promoted", "An admin makes it the approved model.", true],
   ["Shadow", "It gets copies of live requests. Its answers are thrown away.", false],
-  ["Serving", "It answers customers, with the rented model as backup.", false],
+  ["Serving", "It answers customers, with the rented model as backup.", "untried"],
   ["Retired", "Kept, and ready to come back.", true],
 ];
 
@@ -22,7 +22,7 @@ const BREAKS: [glyph: GlyphName, what: string, effect: string, back: string][] =
   ["layers", "Convex goes down", "Capture stops. Live answers carry on.", "Your app retries with the same id, and nothing is stored twice."],
   ["cloud", "The rented model goes down", "Workflows you do not own yet fail, as they would without Retort.", "Your provider recovers."],
   ["chip", "Training dies halfway", "After ten quiet minutes, the next trainer starts a fresh attempt.", "Late replies from the old attempt are ignored."],
-  ["gate", "A bad model gets promoted", "Your admin sees it in the scores or the queue.", "One click retires it. Live once the gateway cache expires."],
+  ["gate", "A bad model gets promoted", "Your admin sees it in the scores or the queue.", "One click retires it. The next request already goes elsewhere."],
 ];
 
 const TRUST: [glyph: GlyphName, risk: string, answer: string, built: boolean][] = [
@@ -30,25 +30,26 @@ const TRUST: [glyph: GlyphName, risk: string, answer: string, built: boolean][] 
   ["shield", "A stolen database", "Keys are hashed, and identifiers are removed before storage.", true],
   ["alert", "Forged error alerts", "Every alert’s signature is checked against its raw body.", true],
   ["gate", "Skipping quality checks", "Gates run inside the same transaction as the promotion.", true],
-  ["flask", "Hostile check code", "It runs in Daytona with the network off and no Retort secrets.", false],
+  ["flask", "Hostile check code", "It runs in a throwaway Daytona sandbox with no Retort secrets. Each result says whether the network was really off.", true],
   ["key", "A leaked app key", "It can only send. Reading a dataset takes a separate trainer key.", true],
   ["rain", "A flooded API", "Each workspace has its own limit.", true],
   ["cloud", "Training on answers you may not use", "Every model is blocked until an admin clears it.", true],
-  ["record", "Names inside free text", "A model reads for them after the pattern pass.", false],
+  ["phone", "Names spoken on a call", "AssemblyAI removes them before Retort sees the text. Then the recording is deleted.", true],
+  ["record", "Names in typed text", "A model reads for them after the pattern pass.", false],
 ];
 
-const PARTNERS: [name: string, job: string, built: boolean][] = [
+const PARTNERS: [name: string, job: string, built: Built][] = [
   ["Convex", "Data, permissions, live screens, HTTP and scheduling. A change and its audit entry share one transaction.", true],
   ["Sentry", "Knows which answers broke something. The webhook is built, the app SDK is next.", true],
   ["WorkOS", "Company sign-in, teams and roles. Its token picks the workspace.", true],
-  ["Hedra", "GPUs to rent for training and serving, if you have none.", false],
-  ["Daytona", "Runs checks your customers wrote, safely.", false],
-  ["AssemblyAI", "Turns phone calls into redacted traces.", false],
+  ["Hedra", "The large model that answers first, and a GPU to rent for yours. Written, but not run on a paid account yet.", "untried"],
+  ["Daytona", "Runs scoring code you write yourself, in a sandbox that is thrown away.", true],
+  ["AssemblyAI", "Turns phone calls into redacted traces.", true],
   ["Entire", "Records how this code was built. Not part of the running system.", false],
 ];
 
 const PLACES: { art: "clouds" | "still" | "lake"; title: string; text: string }[] = [
-  { art: "clouds", title: "Hosted", text: "Convex Cloud, with training and serving on Hedra." },
+  { art: "clouds", title: "Hosted", text: "Convex Cloud, with your model served from Hedra." },
   { art: "still", title: "Your GPUs", text: "Convex Cloud and your machines. The trainer asks for work and posts scores." },
   { art: "lake", title: "Fully private", text: "Self-hosted Convex and your machines, or a sovereign setup arranged with Hedra." },
 ];
@@ -64,7 +65,7 @@ export default function ArchitecturePage() {
         How Retort catches answers, teaches a model and hands over traffic, without becoming the reason your app stops.
       </DocHero>
 
-      <Part title="Play the system" lede="Pick a story and step through it. Every part is marked as built or planned.">
+      <Part title="Play the system" lede="Pick a story and step through it. Every part says whether it is built.">
         <SystemMap />
       </Part>
 
@@ -81,8 +82,8 @@ export default function ArchitecturePage() {
           ))}
         </ol>
         <p className="mt-5 max-w-2xl text-ink-2">
-          Today you train elsewhere and post the scores. Promoting records the approved model, and your app still chooses
-          which one it calls.
+          Promoting records the approved model. Send your requests to the gateway and it calls that model for you, or keep
+          choosing in your own app.
         </p>
       </Part>
 
@@ -134,7 +135,7 @@ export default function ArchitecturePage() {
       <Part title="Who does what" lede="A partner is in only if it does a job nothing else here does.">
         <ul>
           {PARTNERS.map(([name, job, built]) => (
-            <li key={name} className="grid items-baseline gap-x-8 gap-y-1 border-t-2 border-line py-5 md:grid-cols-[260px_minmax(0,1fr)_100px]">
+            <li key={name} className="grid items-baseline gap-x-8 gap-y-1 border-t-2 border-line py-5 md:grid-cols-[260px_minmax(0,1fr)_150px]">
               <h3 className="font-display text-3xl font-semibold tracking-tight">{name}</h3>
               <p className="text-lg text-ink-2">{job}</p>
               <State built={built} />

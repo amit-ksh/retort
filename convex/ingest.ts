@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { audit } from "./lib/access";
 import { LOW_CONFIDENCE } from "./lib/contracts";
@@ -33,6 +33,67 @@ async function applyOverride(ctx: MutationCtx, trace: Doc<"traces">, correction:
     reviewedAt: Date.now(),
   });
   return true;
+}
+
+type NewTrace = {
+  id: string;
+  input: string;
+  output: string;
+  model: string;
+  route: "rented" | "owned";
+  latencyMs: number;
+  costUsd: number;
+  confidence?: number;
+  error?: string;
+  redactions?: number; // Removed before the text got here
+};
+
+/** Redacts and stores one answer, and puts it in the review queue. */
+export async function insertTrace(ctx: MutationCtx, workflow: Doc<"workflows">, trace: NewTrace): Promise<Id<"traces">> {
+  const input = redact(trace.input);
+  const output = redact(trace.output);
+  const error = trace.error ? redact(trace.error) : null;
+  const unsure = trace.confidence !== undefined && trace.confidence < LOW_CONFIDENCE;
+  const id = await ctx.db.insert("traces", {
+    workspaceId: workflow.workspaceId,
+    workflowId: workflow._id,
+    externalId: trace.id,
+    input: input.text,
+    output: output.text,
+    model: trace.model,
+    route: trace.route,
+    latencyMs: trace.latencyMs,
+    costMicros: Math.round(trace.costUsd * 1_000_000),
+    signal: error ? "error" : unsure ? "low_confidence" : "none",
+    signalDetail: error?.text ?? (unsure ? `Confidence ${trace.confidence}` : undefined),
+    redactions: input.count + output.count + (error?.count ?? 0) + (trace.redactions ?? 0),
+    status: "pending",
+    capturedAt: Date.now(),
+  });
+  await ctx.db.patch(workflow._id, { pending: workflow.pending + 1 });
+  return id;
+}
+
+/** Counts one live request in the daily totals. */
+export async function countRequest(ctx: MutationCtx, workflow: Doc<"workflows">, route: "rented" | "owned", costUsd: number) {
+  const day = new Date().toISOString().slice(0, 10);
+  const costMicros = Math.round(costUsd * 1_000_000);
+  const usage = await ctx.db
+    .query("dailyUsage")
+    .withIndex("by_workflow_and_day", (q) => q.eq("workflowId", workflow._id).eq("day", day))
+    .unique();
+  if (usage) {
+    await ctx.db.patch(usage._id, { [route]: usage[route] + 1, costMicros: usage.costMicros + costMicros });
+  } else {
+    await ctx.db.insert("dailyUsage", {
+      workspaceId: workflow.workspaceId,
+      workflowId: workflow._id,
+      day,
+      rented: route === "rented" ? 1 : 0,
+      owned: route === "owned" ? 1 : 0,
+      costMicros,
+    });
+  }
 }
 
 export const recordTrace = internalMutation({
@@ -84,51 +145,8 @@ export const recordTrace = internalMutation({
     }
 
     await noteModel(ctx, workspaceId, trace.model);
-    const input = redact(trace.input);
-    const output = redact(trace.output);
-    const error = trace.error ? redact(trace.error) : null;
-    const unsure = trace.confidence !== undefined && trace.confidence < LOW_CONFIDENCE;
-    const now = Date.now();
-    const costMicros = Math.round(trace.costUsd * 1_000_000);
-
-    await ctx.db.insert("traces", {
-      workspaceId,
-      workflowId: workflow._id,
-      externalId: trace.id,
-      input: input.text,
-      output: output.text,
-      model: trace.model,
-      route: trace.route,
-      latencyMs: trace.latencyMs,
-      costMicros,
-      signal: error ? "error" : unsure ? "low_confidence" : "none",
-      signalDetail: error?.text ?? (unsure ? `Confidence ${trace.confidence}` : undefined),
-      redactions: input.count + output.count + (error?.count ?? 0),
-      status: "pending",
-      capturedAt: now,
-    });
-    await ctx.db.patch(workflow._id, { pending: workflow.pending + 1 });
-
-    const day = new Date(now).toISOString().slice(0, 10);
-    const usage = await ctx.db
-      .query("dailyUsage")
-      .withIndex("by_workflow_and_day", (q) => q.eq("workflowId", workflow._id).eq("day", day))
-      .unique();
-    if (usage) {
-      await ctx.db.patch(usage._id, {
-        [trace.route]: usage[trace.route] + 1,
-        costMicros: usage.costMicros + costMicros,
-      });
-    } else {
-      await ctx.db.insert("dailyUsage", {
-        workspaceId,
-        workflowId: workflow._id,
-        day,
-        rented: trace.route === "rented" ? 1 : 0,
-        owned: trace.route === "owned" ? 1 : 0,
-        costMicros,
-      });
-    }
+    await insertTrace(ctx, workflow, trace);
+    await countRequest(ctx, workflow, trace.route, trace.costUsd);
     return "created" as const;
   },
 });

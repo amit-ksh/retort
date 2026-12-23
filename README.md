@@ -64,9 +64,30 @@ You need Python 3.11 or newer. An NVIDIA GPU is much faster, but the processor w
    In PowerShell, use `$env:RETORT_URL = "..."` instead of `export`.
 3. On **Datasets**, build a dataset and plan a run. On **Runs**, press **Train**. It takes about 50 reviewed traces.
 
-The weights and every test answer are saved in `trainer/out/`. They are not uploaded.
+The weights are saved in `trainer/out/` and are not uploaded. The answers to the test questions go to Retort, so you can check them again later. Add `--share` to also upload the small trained part (the adapter), which hosting needs.
 
 To try it on real questions, download [Banking77](https://huggingface.co/datasets/PolyAI/banking77) (PolyAI, CC BY 4.0), set `RETORT_APP_KEY` to an app key, and run `python trainer/banking77.py <folder with train.parquet>`. Our run took Qwen3-0.6B from 29 to 90 right out of 100 held-back questions. That compares the small model with itself before training, not with a large rented model.
+
+## Connect the optional partners
+
+Each feature stays off until its key is set in Convex. **Connect** shows which ones are on.
+
+| Key | What it turns on | Tried for real |
+|---|---|---|
+| `ASSEMBLYAI_API_KEY` | **Traces**, "Add a call": a phone recording becomes a trace with names and numbers removed. The recording and AssemblyAI's transcript are deleted | Yes, one made-up call |
+| `DAYTONA_API_KEY` | **Runs**, "Add your own check": your Python scores the answers in a throwaway sandbox and becomes a gate | Yes, on 100 answers |
+| `HEDRA_API_KEY` | **Runs**, "Ask a large model" and hosting on a rented GPU, plus the gateway at `POST /v1/chat/completions` | No. It needs a funded Hedra account |
+
+Put the keys in `.env.local`, then copy them into Convex. The script prints their names only:
+
+```bash
+node scripts/keys.mjs                    # the Convex on this machine
+node scripts/keys.mjs <deployment name>  # one online
+```
+
+These cost money, and visitors act as admin in the sample workspace. So there each feature must also be named in `SAMPLE_ALLOWS`, a list such as `calls,checks` (also `rented`, `hosting`), and together they stop after 20 uses a day.
+
+On Daytona's first two tiers, a sandbox can still reach some of the internet. Each check says whether that was so.
 
 ## Put it online
 

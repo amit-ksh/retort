@@ -3,6 +3,7 @@
 import { useAction, useMutation, useQuery } from "convex/react";
 import { Check, Copy } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { Partners } from "@/components/app/partners";
 import { Loading, PageTitle } from "@/components/app/shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,11 +73,21 @@ python trainer/train.py`;
     "confidence": 0.55
   }'`;
 
+  const gateway = `curl -X POST ${process.env.NEXT_PUBLIC_CONVEX_SITE_URL}/v1/chat/completions \\
+  -H "Authorization: Bearer ${show("app")}" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "claims-triage",
+    "messages": [
+      { "role": "user", "content": "Hail dented the bonnet." }
+    ]
+  }'`;
+
   return (
     <>
       <PageTitle title="Connect your app" scene="clouds">
-        Send each model call to Retort after it happens. Your app keeps calling its model directly, so Retort is
-        never in the path of a live request.
+        Send each model call to Retort after it happens, and Retort is never in the path of a live request. Or let the
+        gateway choose the model for you.
       </PageTitle>
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <div className="grid gap-4">
@@ -137,6 +148,7 @@ python trainer/train.py`;
             </ul>
           )}
         </section>
+        <Partners />
         <section className="tile p-6 sm:p-8">
           <h2 className="mb-4 font-display text-2xl font-semibold">Also available</h2>
           <dl className="space-y-4">
@@ -175,8 +187,22 @@ python trainer/train.py`;
             {trainer}
           </pre>
           <p className="mt-4 text-ink-2">
-            Run this on your own machine. An NVIDIA GPU is much faster, but small models train without one. It asks Retort for work, so it can sit behind your firewall, and
-            the finished weights never leave it.
+            Run this on your own machine. An NVIDIA GPU is much faster, but small models train without one. It asks Retort
+            for work, so it can sit behind your firewall. The finished weights stay there, unless you add{" "}
+            <code className="payload">--share</code> to host them.
+          </p>
+        </section>
+        <section className="scope-dark pix tex-deep min-w-0 p-6 text-ink sm:p-8">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-display text-2xl font-semibold tracking-tight">4. Or use the gateway</h2>
+            <CopyButton text={gateway} />
+          </div>
+          <pre className="payload overflow-x-auto bg-black/30 p-5" tabIndex={0}>
+            {gateway}
+          </pre>
+          <p className="mt-4 text-ink-2">
+            It speaks OpenAI’s format, and the model is the name of your workflow. The hosted model answers. If it fails or
+            takes over ten seconds, the rented one does. Every answer becomes a trace.
           </p>
         </section>
         </div>

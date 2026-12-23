@@ -2,7 +2,10 @@ import { httpRouter } from "convex/server";
 import type { z } from "zod";
 import { components, internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
+import { answer } from "./gateway";
 import {
+  answersBody,
+  chatBody,
   claimBody,
   evaluationBody,
   examplesBody,
@@ -12,8 +15,10 @@ import {
   progressBody,
   sentryEventBody,
   traceBody,
+  uploadBody,
 } from "./lib/contracts";
 import { sha256, verifyHmac } from "./lib/crypto";
+import { reason } from "./lib/partners";
 
 const http = httpRouter();
 const MAX_BYTES = 128 * 1024;
@@ -74,6 +79,7 @@ const RESULT = {
   busy: () => json(503, { error: "Busy. Send this again in a moment." }),
   stopped: () => json(410, { error: "This run was cancelled or given to another trainer." }),
   missing: () => json(404, { error: "Nothing in this workspace has that id." }),
+  unserved: () => json(409, { error: "No model can answer for this workflow yet. Host its approved model, or connect Hedra." }),
   locked: () => json(409, { error: "This record is already part of a dataset or release." }),
 };
 
@@ -113,6 +119,40 @@ http.route({
   }),
 });
 
+// Answers in OpenAI's format, so an app only changes its address, key and model
+// name. The id in the reply is the trace, which /v1/overrides takes.
+http.route({
+  path: "/v1/chat/completions",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const input = await read(req, chatBody);
+    if (input instanceof Response) return input;
+    const to = await settle(() =>
+      ctx.runMutation(internal.gateway.route, { keyHash: input.hash, workflow: input.body.model }),
+    );
+    if (typeof to === "string") return RESULT[to]();
+    try {
+      const { id, route, model, fellBack, text, tokensIn, tokensOut } = await answer(ctx, to, input.body);
+      return new Response(
+        JSON.stringify({
+          id,
+          object: "chat.completion",
+          created: Math.floor(Date.now() / 1_000),
+          model,
+          choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }],
+          usage: { prompt_tokens: tokensIn, completion_tokens: tokensOut, total_tokens: tokensIn + tokensOut },
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json", "X-Retort-Route": route, "X-Retort-Fallback": String(fellBack) },
+        },
+      );
+    } catch (error) {
+      return json(502, { error: reason(error) });
+    }
+  }),
+});
+
 // The trainer asks for work, reads its examples, reports in and finishes.
 http.route({
   path: "/v1/jobs/claim",
@@ -143,6 +183,27 @@ http.route({
     const input = await read(req, progressBody);
     if (input instanceof Response) return input;
     return RESULT[await settle(() => ctx.runMutation(internal.jobs.progress, { keyHash: input.hash, ...input.body }))]();
+  }),
+});
+
+http.route({
+  path: "/v1/jobs/answers",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const input = await read(req, answersBody);
+    if (input instanceof Response) return input;
+    return RESULT[await settle(() => ctx.runMutation(internal.jobs.answers, { keyHash: input.hash, ...input.body }))]();
+  }),
+});
+
+http.route({
+  path: "/v1/jobs/upload",
+  method: "POST",
+  handler: httpAction(async (ctx, req) => {
+    const input = await read(req, uploadBody);
+    if (input instanceof Response) return input;
+    const upload = await settle(() => ctx.runMutation(internal.jobs.uploadUrl, { keyHash: input.hash, ...input.body }));
+    return typeof upload === "string" ? RESULT[upload]() : json(200, upload);
   }),
 });
 

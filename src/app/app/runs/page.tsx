@@ -3,7 +3,9 @@
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState, type ComponentProps } from "react";
+import { Checks } from "@/components/app/checks";
 import { Gates } from "@/components/app/gates";
+import { Hosting } from "@/components/app/hosting";
 import { Loading, PageTitle } from "@/components/app/shell";
 import { TrainButton, Training } from "@/components/app/train";
 import { Art } from "@/components/brand/scene";
@@ -109,7 +111,7 @@ export default function RunsPage() {
                     {r.result && (
                       <p className="mt-5 text-ink-2">
                         Tested on {plural(r.result.tests, "question")} it never saw. Before training, {r.baseModel} scored{" "}
-                        {percent(r.result.untrained, 1)}. The weights are on your trainer at{" "}
+                        {percent(r.result.untrained, 1)}. The weights are {r.shared ? "in Retort and on your trainer" : "on your trainer"} at{" "}
                         <span className="payload break-all">{r.result.weights}</span>.
                       </p>
                     )}
@@ -127,6 +129,8 @@ export default function RunsPage() {
                         other runs in this sample are invented.
                       </p>
                     )}
+                    <Checks run={r} />
+                    <Hosting run={r} />
                   </>
                 ) : r.status === "queued" || r.status === "training" ? (
                   <Training run={r} />

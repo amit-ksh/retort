@@ -64,7 +64,7 @@ export async function requireActor(ctx: QueryCtx, minimum: Role): Promise<Actor>
 }
 
 // Loads a row and hides it when it belongs to another workspace.
-export async function getOwned<T extends Exclude<TableNames, "workspaces" | "datasetItems" | "people">>(
+export async function getOwned<T extends Exclude<TableNames, "workspaces" | "datasetItems" | "answers" | "people">>(
   ctx: QueryCtx,
   actor: Actor,
   id: Id<T>,

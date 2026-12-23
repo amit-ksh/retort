@@ -52,7 +52,10 @@ export function Part({ title, lede, children }: { title: string; lede?: ReactNod
   );
 }
 
-export function State({ built, className }: { built: boolean; className?: string }) {
+/** "untried" is written and tested against a stand-in, but has not run for real. */
+export type Built = boolean | "untried";
+
+export function State({ built, className }: { built: Built; className?: string }) {
   return (
     <span
       className={cn(
@@ -61,8 +64,8 @@ export function State({ built, className }: { built: boolean; className?: string
         className,
       )}
     >
-      <i className={cn("size-3", built ? "bg-owned" : "border-2 border-line-strong")} />
-      {built ? "Built" : "Planned"}
+      <i className={cn("size-3", built === true ? "bg-owned" : built ? "border-2 border-owned" : "border-2 border-line-strong")} />
+      {built === true ? "Built" : built ? "Built, not run yet" : "Planned"}
     </span>
   );
 }

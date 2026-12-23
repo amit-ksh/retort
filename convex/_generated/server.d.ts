@@ -30,6 +30,10 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly ASSEMBLYAI_API_KEY: string | undefined;
+  readonly DAYTONA_API_KEY: string | undefined;
+  readonly HEDRA_API_KEY: string | undefined;
+  readonly SAMPLE_ALLOWS: string | undefined;
   readonly SAMPLE_MODE: string | undefined;
   readonly SAMPLE_RESET: string | undefined;
   readonly SENTRY_CLIENT_SECRET: string | undefined;

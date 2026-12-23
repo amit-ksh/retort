@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import { audit, getOwned, requireActor } from "./lib/access";
 import { sha256 } from "./lib/crypto";
 import { limits } from "./lib/limits";
+import { FEATURES, featureState, type Feature, type FeatureState } from "./lib/partners";
 import { keyKind } from "./schema";
 
 const WINDOW_DAYS = 30;
@@ -69,6 +70,15 @@ export const overview = query({
         ...(perWorkflow.get(w._id) ?? { rented: 0, owned: 0 }),
       })),
     };
+  },
+});
+
+/** Which partner features can be used here. Never says anything about the keys. */
+export const partners = query({
+  args: {},
+  handler: async (ctx) => {
+    const { workspace } = await requireActor(ctx, "viewer");
+    return Object.fromEntries(FEATURES.map((f) => [f, featureState(workspace, f)])) as Record<Feature, FeatureState>;
   },
 });
 
