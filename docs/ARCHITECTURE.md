@@ -257,6 +257,7 @@ Bodies are JSON, at most 128 KB. `/v1` routes take `Authorization: Bearer rt_…
 | `KEY_SECRET` | Convex, made by `scripts/keys.mjs`. Encrypts the Hedra keys that customers add | Needed to add a key |
 | A customer's Hedra key | Convex table `partnerKeys`, encrypted with AES-GCM. Shared by a team, or tied to one browser in the public sample (`convex/vault.ts`) | Added in the app |
 | `SAMPLE_ALLOWS` | Convex. Which paid features the public sample may use: `calls`, `checks`. None by default | Used when set |
+| `SITE_URL` | `.env.local` or the host. The public address, for canonical links, share pictures and the sitemap. The Convex site works it out itself | Needed on a server host |
 
 ## 12. Build order
 

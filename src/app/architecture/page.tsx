@@ -3,9 +3,14 @@ import { Glyph, type GlyphName } from "@/components/brand/glyph";
 import { Art } from "@/components/brand/scene";
 import { DocHero, Part, State, type Built } from "@/components/docs/doc";
 import { SystemMap } from "@/components/docs/system-map";
+import { pageMeta } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Architecture" };
+export const metadata: Metadata = pageMeta("/architecture", {
+  title: "Architecture: from rented AI to your own model",
+  description:
+    "Step through how Retort captures answers, trains a small model, tests it and hands over traffic. Every part says whether it is built.",
+});
 
 const LIFE: [title: string, text: string, built: Built][] = [
   ["Draft", "Pick a dataset, a base model and a method.", true],

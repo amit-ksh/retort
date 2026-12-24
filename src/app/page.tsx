@@ -1,4 +1,5 @@
 import { ArrowRight } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Film } from "@/components/brand/film";
 import { Glyph } from "@/components/brand/glyph";
@@ -7,7 +8,10 @@ import { OneTrace } from "@/components/brand/one-trace";
 import { Art, Scene } from "@/components/brand/scene";
 import { Button } from "@/components/ui/button";
 import { SIGN_IN } from "@/lib/auth";
+import { pageMeta, STRUCTURED } from "@/lib/seo";
 import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = pageMeta("/", {});
 
 const wrap = "mx-auto w-full max-w-[1360px] px-4 sm:px-6";
 const heading = "font-display text-[clamp(2.25rem,4.6vw,4rem)] leading-[1.02] font-semibold tracking-[-0.03em]";
@@ -16,6 +20,10 @@ const onArt = "bg-white text-deep hover:bg-[#ffebcf]";
 export default function Home() {
   return (
     <div className="bg-surface">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED).replaceAll("<", "\\u003c") }}
+      />
       <section className="scope-dark p-2 text-white sm:p-3">
         <div className="relative isolate overflow-hidden flex min-h-[min(calc(100svh-24px),960px)] flex-col pix [--p:8px]">
           <Scene name="hero" focus={[0.79, 0.7]} className="-z-10" />
@@ -72,6 +80,8 @@ export default function Home() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/art/app.webp"
+              srcSet="/art/app-1440.webp 1440w, /art/app.webp 2560w"
+              sizes="(min-width: 1360px) 1216px, max(720px, 92vw)"
               width={2560}
               height={1600}
               alt="The Retort dashboard. A lake fills 34% of the main panel, beside a card saying 13 answers need a second look."

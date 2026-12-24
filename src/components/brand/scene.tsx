@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { ART, toRgb } from "./palette";
 
@@ -123,12 +123,21 @@ type Props = {
 export function Scene({ name, level = -1, focus = [0.5, 0.5], className }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const target = useRef(level);
+  const [near, setNear] = useState(false);
   const [fx, fy] = focus;
   useEffect(() => {
     target.current = level;
   }, [level]);
 
+  // Compiling the shader holds up the page, so a scene waits until it is almost in view.
   useEffect(() => {
+    const sight = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: "400px" });
+    sight.observe(ref.current!);
+    return () => sight.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!near) return;
     const canvas = ref.current!;
     const gl = canvas.getContext("webgl", { antialias: false, powerPreference: "low-power" });
     if (!gl) return; // The still image underneath stays visible.
@@ -227,7 +236,7 @@ export function Scene({ name, level = -1, focus = [0.5, 0.5], className }: Props
       sight.disconnect();
       still.removeEventListener("change", wake);
     };
-  }, [name, fx, fy]);
+  }, [near, name, fx, fy]);
 
   return (
     <div className={cn("absolute inset-0 overflow-hidden bg-deep", className)} aria-hidden>

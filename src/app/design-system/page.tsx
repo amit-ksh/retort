@@ -10,8 +10,13 @@ import { Compare, FloodDemo, Replay, Tokens } from "@/components/docs/specimens"
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Design system" };
+export const metadata: Metadata = pageMeta("/design-system", {
+  title: "Design system: clouds you rent, a lake you own",
+  description:
+    "The logo, dithered pixel paintings, colors, type, glyphs, components and motion behind Retort, with live examples to play with.",
+});
 
 const SCENES = [
   ["clouds", "The cloud", "Rented. Capture, and the dashboard sky."],

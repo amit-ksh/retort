@@ -158,3 +158,12 @@ with the models and prices Hedra lists, and shows where hosting starts. It was f
 on a local copy with a placeholder key, and says so on screen. Nothing was run on
 Hedra, and the end card says these features have not run on a paid account yet. The
 approval scenes were filmed again on the live site, so "Coming soon" is gone from them.
+
+### 2026-12-24 - Search and share tags
+Each public page now has its own title, description, canonical address and share
+picture. The site has a `robots.txt`, a sitemap of its three public pages, and
+structured data describing the app and the film (`src/lib/seo.ts`). The sample
+workspace asks search engines not to list it, because visitors change it and it
+starts over every night. Animated paintings now start only when they are nearly in
+view. In Lighthouse's phone test of the live landing page, the time it was blocked
+while loading fell from 1,780 ms (one run) to 850 and 960 ms (two runs).
