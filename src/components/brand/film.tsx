@@ -32,7 +32,7 @@ export function Film() {
         {!started && (
           <button
             type="button"
-            aria-label="Play the launch film, 70 seconds, with sound"
+            aria-label="Play the launch film, 82 seconds, with sound"
             onClick={() => {
               setStarted(true);
               // Controls are showing by now, so a browser that refuses still leaves a way to play.
@@ -42,7 +42,7 @@ export function Film() {
             className="group absolute inset-0 grid cursor-pointer place-items-center outline-offset-[-6px]"
           >
             <span className="pix flex h-16 items-center gap-3 bg-white px-6 text-lg font-medium text-deep [--p:4px] group-hover:bg-[#ffebcf] sm:h-20 sm:px-8 sm:text-xl">
-              <Play className="size-6 fill-current" aria-hidden /> Play, 1:10
+              <Play className="size-6 fill-current" aria-hidden /> Play, 1:22
             </span>
           </button>
         )}
@@ -52,7 +52,7 @@ export function Film() {
         <a href="https://elevenlabs.io" className="underline underline-offset-4">
           elevenlabs.io
         </a>
-        . It shows the real app with sample data. The bank questions run is real.
+        . It shows the real app with sample data. The bank questions run is real. The Hedra features have not run on a paid account yet.
       </figcaption>
     </figure>
   );

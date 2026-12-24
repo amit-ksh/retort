@@ -4,7 +4,7 @@
 
 **[Try the live sample](https://hidden-otter-205.convex.site/app)** | **[Architecture](docs/ARCHITECTURE.md)** | **[What is built and what is not](docs/SCOPE.md)**
 
-[![Play the 70 second launch film](docs/images/film.webp)](https://hidden-otter-205.convex.site/#film)
+[![Play the 82 second launch film](docs/images/film.webp)](https://hidden-otter-205.convex.site/#film)
 
 The film is also in this repository: [`public/video/retort-launch.mp4`](public/video/retort-launch.mp4). Voice by [elevenlabs.io](https://elevenlabs.io).
 

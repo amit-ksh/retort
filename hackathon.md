@@ -151,3 +151,10 @@ personal details. The README now shows the film, the screens and the architectur
 and `docs/ARCHITECTURE.md` has diagrams of a training run and the gateway. The
 landing page plays the film from this repository, and from Convex if GitHub does
 not answer (`src/components/brand/film.tsx`).
+
+### 2026-12-24 - Hedra in the launch film
+The film is now 82 seconds. A new scene adds a Hedra key, opens "Ask a large model"
+with the models and prices Hedra lists, and shows where hosting starts. It was filmed
+on a local copy with a placeholder key, and says so on screen. Nothing was run on
+Hedra, and the end card says these features have not run on a paid account yet. The
+approval scenes were filmed again on the live site, so "Coming soon" is gone from them.
