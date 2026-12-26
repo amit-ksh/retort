@@ -10,16 +10,16 @@
 - **Components:** @convex-dev/rate-limiter, @convex-dev/static-hosting
 - **Partner stack:** convex, sentry, workos, assemblyai, daytona, hedra
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, internal functions, HTTP actions, crons, scheduled functions, file storage, realtime queries, paginated queries
-- **Auth:** WorkOS, verified by Convex; off on the live site, which shows the sample workspace
+- **Auth:** WorkOS, verified by Convex; on the live site too, beside a sample workspace that needs no account
 - **AI models:** Qwen/Qwen3-0.6B, fine-tuned with LoRA by `trainer/`
 - **Started:** 2026-12-23T07:34:27Z
-- **Last updated:** 2026-12-23T18:24:24Z
+- **Last updated:** 2026-12-26T12:22:47Z
 
 ## Partner evidence
 
 - **Convex:** schema, live queries, mutations, an action that mints API keys, and the HTTP ingest API (`convex/schema.ts`, `convex/http.ts`, `convex/ingest.ts`, `convex/traces.ts`, `convex/datasets.ts`, `convex/runs.ts`, `convex/jobs.ts`)
 - **Sentry:** signed issue-alert webhook that attaches an error to the trace that caused it; off until `SENTRY_CLIENT_SECRET` is set, and tested only with a locally signed payload (`convex/http.ts`, `convex/ingest.ts`, `convex/lib/contracts.ts`)
-- **WorkOS:** AuthKit sign-in, organizations as workspaces, and roles read from the access token; used with a live WorkOS staging account (`src/proxy.server.ts`, `convex/auth.config.ts`, `convex/account.ts`, `convex/lib/workos.ts`)
+- **WorkOS:** AuthKit sign-in, organizations as workspaces, and roles read from the access token; used with a live WorkOS staging account (`convex/session.ts`, `src/lib/static-auth.tsx`, `src/proxy.server.ts`, `convex/auth.config.ts`, `convex/account.ts`, `convex/lib/workos.ts`)
 - **AssemblyAI:** turns a phone recording into a trace with names and numbers removed, then deletes the transcript; off until `ASSEMBLYAI_API_KEY` is set, and run for real with a made-up call, locally and on the live site (`convex/calls.ts`, `src/components/app/calls.tsx`)
 - **Daytona:** runs a customer's own Python check in a throwaway sandbox and uses the score as a gate; off until `DAYTONA_API_KEY` is set, and run for real on 100 answers, locally and on the live site (`convex/lib/daytona.ts`, `convex/checks.ts`)
 - **Hedra:** code for comparing with a large model, hosting an approved model on a rented GPU, and a gateway; each customer adds their own key, which is stored encrypted; refusing a wrong key was tried with the real service, the rest only against a stand-in because the account has no credit (`convex/vault.ts`, `convex/lib/hedra.ts`, `convex/hosting.ts`, `convex/gateway.ts`)
@@ -167,3 +167,17 @@ workspace asks search engines not to list it, because visitors change it and it
 starts over every night. Animated paintings now start only when they are nearly in
 view. In Lighthouse's phone test of the live landing page, the time it was blocked
 while loading fell from 1,780 ms (one run) to 850 and 960 ms (two runs).
+
+### 2026-12-26 - Sign-up on the live site
+Anyone can now sign up on the live site with WorkOS and get a private workspace. The
+sample still opens without an account. The pages are static files, so Convex does the
+part that needs a secret, at the same address: it keeps the session in an encrypted
+cookie that scripts cannot read, and hands the page tokens that last minutes
+(`convex/session.ts`, `src/lib/static-auth.tsx`, `scripts/sign-in.mjs`).
+
+Ran the whole journey in a browser against a local Convex and a stand-in for WorkOS.
+That found a loop that asked for a new token about 800 times a minute, now fixed. On the
+live site, both buttons reach the real WorkOS pages, and WorkOS accepts the site's key.
+
+Calls and checks are paid for by us, so signed-up workspaces get 40 uses a day each and
+200 together (`convex/lib/limits.ts`). 49 backend tests in total.

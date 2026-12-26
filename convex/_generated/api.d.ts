@@ -34,6 +34,7 @@ import type * as lib_vault from "../lib/vault.js";
 import type * as lib_workos from "../lib/workos.js";
 import type * as runs from "../runs.js";
 import type * as seed from "../seed.js";
+import type * as session from "../session.js";
 import type * as sources from "../sources.js";
 import type * as traces from "../traces.js";
 import type * as vault from "../vault.js";
@@ -72,6 +73,7 @@ declare const fullApi: ApiFromModules<{
   "lib/workos": typeof lib_workos;
   runs: typeof runs;
   seed: typeof seed;
+  session: typeof session;
   sources: typeof sources;
   traces: typeof traces;
   vault: typeof vault;
