@@ -26,15 +26,19 @@ export function requireFeature(workspace: Workspace, feature: Feature) {
   if (state !== "ready") throw new ConvexError("This is switched off in the public sample, because it costs money to run.");
 }
 
-/** Work paid for with our key counts per workspace, and with a customer's own per key. */
+/** Work paid for with a customer's own key. Visitors to the sample get less. */
 export async function withinBudget(ctx: MutationCtx, workspace: Workspace, own?: Id<"partnerKeys">) {
-  return (await limits.limit(ctx, workspace.isSample ? "samplePaid" : "paid", { key: own ?? workspace._id })).ok;
+  return (await limits.limit(ctx, workspace.isSample ? "samplePaid" : "ownKey", { key: own ?? workspace._id })).ok;
 }
 
+/** Work paid for with our key. */
 export async function spend(ctx: MutationCtx, workspace: Workspace, feature: Feature) {
   requireFeature(workspace, feature);
-  if (!(await withinBudget(ctx, workspace))) {
+  if (!(await limits.limit(ctx, workspace.isSample ? "samplePaid" : "paid", { key: workspace._id })).ok) {
     throw new ConvexError("This workspace has used today's allowance for paid features. Try again tomorrow.");
+  }
+  if (!workspace.isSample && !(await limits.limit(ctx, "paidTotal")).ok) {
+    throw new ConvexError("Retort has reached today's limit for paid features. Try again tomorrow.");
   }
 }
 

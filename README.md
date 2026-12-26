@@ -69,7 +69,7 @@ Solid lines have run for real, except Sentry, which was tested with a locally si
 | Partner | What it does here |
 |---|---|
 | [Convex](https://convex.dev) | Database, API, scheduling, file storage, live updates, and it serves the site |
-| [WorkOS](https://workos.com) | Sign-in, organizations and roles. Off on the live sample |
+| [WorkOS](https://workos.com) | Sign-up, sign-in, organizations and roles |
 | [AssemblyAI](https://assemblyai.com) | Writes phone calls down with personal details removed |
 | [Daytona](https://daytona.io) | Runs a customer's own scoring code in a throwaway sandbox |
 | [Sentry](https://sentry.io) | Links a production error to the answer that caused it |
@@ -96,7 +96,7 @@ Without these steps the app still works, with the sample workspace only.
 
 1. In the [WorkOS dashboard](https://dashboard.workos.com), open your application's **Redirects** tab and set:
    - Redirect URI: `http://localhost:4310/callback`
-   - Sign-out redirect: `http://localhost:4310`
+   - Sign-out URI: `http://localhost:4310`
    - Initiate login URI: `http://localhost:4310/sign-in`
 2. Add to `.env.local`:
 
@@ -183,7 +183,18 @@ node scripts/site.mjs <name>                      # builds, deploys and uploads
 npx convex run --deployment <name> seed:run       # once, adds the sample workspace
 ```
 
-This version is static files, so sign-in is off: WorkOS sign-in uses the files ending in `.server.ts`, which need a Node.js host. With `SAMPLE_MODE` on, anyone with the link can change the sample workspace. `SAMPLE_RESET` starts it over each night at 09:17 UTC, and `npx convex run --deployment <name> seed:reset` does it at once. No other workspace is touched.
+To let people sign up there, first turn on sign-in on this machine, as above, and run `node scripts/keys.mjs <name>` once, which makes the `KEY_SECRET` that locks the session cookie. Then:
+
+```bash
+node scripts/sign-in.mjs <name>   # tells WorkOS the site's addresses, and copies the settings without showing them
+node scripts/site.mjs <name>      # publish again
+```
+
+These pages are static files, so `convex/session.ts` does the part of sign-in that needs a secret, at the same address. On a Node.js host, WorkOS's own library does it instead, in the files ending in `.server.ts`. To invite people from the WorkOS dashboard, set its **Initiate login URI** to `https://<name>.convex.site/sign-in`.
+
+Calls and checks run on your AssemblyAI and Daytona accounts. Each signed-up workspace gets 40 uses a day, and all of them together 200 (`convex/lib/limits.ts`).
+
+With `SAMPLE_MODE` on, anyone with the link can change the sample workspace. `SAMPLE_RESET` starts it over each night at 09:17 UTC, and `npx convex run --deployment <name> seed:reset` does it at once. No other workspace is touched.
 
 The bank questions in `convex/lib/bank.ts` are from Banking77 (PolyAI, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 

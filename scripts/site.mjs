@@ -37,12 +37,22 @@ function flatten(dir) {
   }
 }
 
+// Sign-in is on once scripts/sign-in.mjs has given the deployment what it needs.
+const names = spawnSync(`npx convex env list --names-only --deployment ${name}`, { shell: true, encoding: "utf8" });
+if (names.status !== 0) {
+  console.error(`Could not read the settings of ${name}. Are you signed in to Convex?`);
+  process.exit(1);
+}
+const has = (setting) => names.stdout.split(/\s+/).includes(setting);
+const signIn = ["WORKOS_CLIENT_ID", "WORKOS_ISSUER", "WORKOS_API_KEY", "KEY_SECRET"].every(has);
+console.log(`Sign-in: ${signIn ? "on" : "off, run scripts/sign-in.mjs to turn it on"}`);
+
 const target = { CONVEX_DEPLOYMENT: `prod:${name}` };
 run("npx next build", {
   STATIC_SITE: "true",
   NEXT_PUBLIC_CONVEX_URL: `https://${name}.convex.cloud`,
   NEXT_PUBLIC_CONVEX_SITE_URL: `https://${name}.convex.site`,
-  NEXT_PUBLIC_WORKOS_REDIRECT_URI: "", // sign-in needs a server
+  NEXT_PUBLIC_WORKOS_REDIRECT_URI: signIn ? `https://${name}.convex.site/callback` : "",
 });
 flatten("out");
 run("npx convex deploy --yes", target);

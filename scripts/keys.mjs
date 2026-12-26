@@ -5,7 +5,7 @@
 // Name more env files at the end to look there for keys that .env.local lacks.
 //
 // Also makes KEY_SECRET if there is none yet. It encrypts the Hedra keys that
-// customers add in the app, so it is never replaced.
+// customers add in the app, and session cookies, so it is never replaced.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";

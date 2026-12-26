@@ -11,7 +11,7 @@ import { Logo } from "@/components/brand/logo";
 import { Scene } from "@/components/brand/scene";
 import { cn } from "@/lib/utils";
 import { api } from "../../../convex/_generated/api";
-import { AccountButton } from "./account";
+import { JoinButtons, LeaveButton } from "./account";
 
 // The sidebar and the page share queries. If the page hydrated after the
 // sidebar's data arrived, its first render would not match the server HTML, so
@@ -92,10 +92,11 @@ export function Shell({ children }: { children: ReactNode }) {
       <aside className="scope-dark relative isolate z-20 bg-deep text-ink lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:p-4">
         <div className="flex h-16 items-center gap-3 px-4 lg:h-auto lg:px-2 lg:pt-3">
           <Link href="/" className="outline-offset-4">
-            <Logo />
+            <Logo className="max-sm:w-[133px]!" />
           </Link>
-          <div className="ml-auto flex lg:hidden">
-            <AccountButton />
+          <div className="ml-auto flex items-center lg:hidden">
+            <JoinButtons />
+            <LeaveButton />
             <ThemeToggle />
           </div>
         </div>
@@ -107,13 +108,14 @@ export function Shell({ children }: { children: ReactNode }) {
             <NavLink key={item.href} item={item} current={path === item.href} />
           ))}
         </nav>
+        <JoinButtons className="mb-4 hidden gap-2 lg:flex [&>*]:flex-1" />
         <div className="hidden items-center justify-between pl-2 lg:flex">
           <div className="min-w-0 leading-tight text-white">
             <p className="truncate font-medium">{overview?.workspace.name ?? "\u00a0"}</p>
             <p className="text-sm">{overview?.workspace.isSample ? (overview.workspace.resets ? "Sample, resets nightly" : "Sample data") : (overview?.actor.name ?? "\u00a0")}</p>
           </div>
           <div className="flex shrink-0">
-            <AccountButton />
+            <LeaveButton />
             <ThemeToggle />
           </div>
         </div>

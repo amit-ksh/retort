@@ -20,7 +20,7 @@ The visual version is served at `/architecture`. **Built** means it is in this r
 | Ingest API | Check key, validate, redact, store | Convex HTTP actions | Built |
 | Core | Data, permissions, gates, audit log | Convex | Built |
 | Error intake | Attach production errors to traces | Sentry webhook | Built |
-| Sign-in | People, organizations, roles, company SSO | WorkOS AuthKit | Built. Used with a live WorkOS staging account |
+| Sign-in | People, organizations, roles, company SSO | WorkOS AuthKit, with `convex/session.ts` for the static site | Built. Used with a live WorkOS staging account |
 | Call intake | Turn phone calls into redacted traces | AssemblyAI | Built. Tried with one made-up call |
 | Source check | Keep a model's answers out of training until an admin clears it | Convex | Built |
 | Job queue | Hand runs to trainers, track attempts, replace a silent trainer | Convex | Built |
@@ -158,12 +158,14 @@ Weights stay on the trainer. The run records their folder and SHA-256. With `--s
 | Risk | Answer | State |
 |---|---|---|
 | Asking for another tenant's data | Workspace comes from the sign-in or key. Foreign rows read as "Not found" | Built |
+| A stolen or borrowed session | The refresh token stays in an encrypted cookie that scripts cannot read. Pages get tokens that last minutes. Requests from other websites are refused, and a sign-in only finishes in the browser that started it | Built |
 | Someone else's name in the audit log | Convex reads the name from WorkOS. The browser cannot send one | Built |
 | Stolen database | Keys are hashed, identifiers are removed before storage | Built |
 | Forged Sentry events | HMAC over the raw body, constant-time compare | Built |
 | Skipping quality checks | Gates run inside the promote transaction | Built |
 | Hostile check code | Runs in a throwaway Daytona sandbox with no Retort secrets. Retort asks for the network to be off. Daytona's first two tiers refuse that and allow some addresses, so the check tests it and shows the result | Built |
 | Visitors spending money | Paid features are off in the public sample unless named in `SAMPLE_ALLOWS`, then limited to 20 uses a day | Built |
+| New accounts spending money | Calls and checks stop at 40 uses a day per workspace, and 200 for all signed-up workspaces together | Built |
 | A customer's Hedra key leaking | Encrypted with a secret that is not in the database, never returned, and only opened inside the job that uses it. In the public sample it works in one browser only | Built |
 | A forgotten GPU | An end time, a stop after 15 quiet minutes, and a stop on retire | Built, not run |
 | Names and addresses in phone calls | AssemblyAI removes them before Retort stores the text | Built |
@@ -241,6 +243,8 @@ Bodies are JSON, at most 128 KB. `/v1` routes take `Authorization: Bearer rt_…
 | `POST /v1/jobs/fail` | `run, attempt, error` | 200, or 410 |
 | `POST /webhooks/sentry` | Sentry issue alert, signed | 202 with `matched` |
 
+The static site also has `GET /sign-in`, `/sign-up` and `/callback`, and `POST /session` and `/session/end`. They serve Retort's own pages only.
+
 ## 11. Settings
 
 | Name | Where | State |
@@ -251,16 +255,15 @@ Bodies are JSON, at most 128 KB. `/v1` routes take `Authorization: Bearer rt_…
 | `SENTRY_CLIENT_SECRET`, `SENTRY_WORKSPACE_SLUG` | Convex | Used when set |
 | `WORKOS_CLIENT_ID` | Convex and `.env.local`. `none` in Convex means no sign-in | Used |
 | `WORKOS_ISSUER` | Convex. Who signs the tokens, copied from WorkOS. Can name another client id, so Convex also checks each token's `client_id` | Used when set |
-| `WORKOS_API_KEY` | Convex only | Used when set |
-| `WORKOS_COOKIE_PASSWORD`, `NEXT_PUBLIC_WORKOS_REDIRECT_URI` | `.env.local` | Used when set |
+| `WORKOS_API_KEY` | Convex only. `scripts/sign-in.mjs` copies all three to a site online | Used when set |
+| `WORKOS_COOKIE_PASSWORD`, `NEXT_PUBLIC_WORKOS_REDIRECT_URI` | `.env.local`, for a Node.js server only | Used when set |
 | `ASSEMBLYAI_API_KEY`, `DAYTONA_API_KEY` | Convex, copied by `scripts/keys.mjs` | Used when set |
-| `KEY_SECRET` | Convex, made by `scripts/keys.mjs`. Encrypts the Hedra keys that customers add | Needed to add a key |
+| `KEY_SECRET` | Convex, made by `scripts/keys.mjs`. Encrypts the Hedra keys that customers add, and the static site's session cookie | Needed for both |
 | A customer's Hedra key | Convex table `partnerKeys`, encrypted with AES-GCM. Shared by a team, or tied to one browser in the public sample (`convex/vault.ts`) | Added in the app |
 | `SAMPLE_ALLOWS` | Convex. Which paid features the public sample may use: `calls`, `checks`. None by default | Used when set |
 | `SITE_URL` | `.env.local` or the host. The public address, for canonical links, share pictures and the sitemap. The Convex site works it out itself | Needed on a server host |
 
 ## 12. Build order
 
-1. Sign-in on the live site. The first real model and the first deployment are done
-2. Retraining when enough new corrections arrive, and one-click rollback
-3. A first real run of hosting and the gateway, then shadow traffic
+1. Retraining when enough new corrections arrive, and one-click rollback
+2. A first real run of hosting and the gateway, then shadow traffic

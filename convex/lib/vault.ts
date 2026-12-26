@@ -23,21 +23,25 @@ const lock = async () =>
     ["encrypt", "decrypt"],
   );
 
-type Place = { workspaceId: Id<"workspaces">; owner: string };
-// Part of the seal, so a locked key copied to another place does not open there.
-const place = ({ workspaceId, owner }: Place) => new TextEncoder().encode(`hedra ${workspaceId} ${owner}`);
-
-export async function seal(key: string, at: Place) {
+/** The place is part of the seal, so text copied to another place does not open there. */
+export async function sealText(text: string, place: string) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const locked = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: place(at) }, await lock(), new TextEncoder().encode(key));
+  const encode = new TextEncoder();
+  const locked = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: encode.encode(place) }, await lock(), encode.encode(text));
   return btoa(String.fromCharCode(...iv, ...new Uint8Array(locked)));
 }
 
-export async function unseal({ sealed, ...at }: Place & { sealed: string }) {
+export async function openText(sealed: string, place: string) {
   const bytes = Uint8Array.from(atob(sealed), (c) => c.charCodeAt(0));
-  const open = { name: "AES-GCM", iv: bytes.slice(0, 12), additionalData: place(at) };
+  const open = { name: "AES-GCM", iv: bytes.slice(0, 12), additionalData: new TextEncoder().encode(place) };
   return new TextDecoder().decode(await crypto.subtle.decrypt(open, await lock(), bytes.slice(12)));
 }
+
+type Place = { workspaceId: Id<"workspaces">; owner: string };
+const place = ({ workspaceId, owner }: Place) => `hedra ${workspaceId} ${owner}`;
+
+export const seal = (key: string, at: Place) => sealText(key, place(at));
+export const unseal = ({ sealed, ...at }: Place & { sealed: string }) => openText(sealed, place(at));
 
 /** Opens a key for one job. Keep the result inside the action that asked. */
 export async function openKey(ctx: ActionCtx, id: Id<"partnerKeys">): Promise<string> {

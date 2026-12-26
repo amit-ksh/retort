@@ -6,4 +6,4 @@ import { SIGN_IN } from "@/lib/auth";
 // checks the token on every query and mutation.
 export default SIGN_IN ? authkitProxy() : () => NextResponse.next();
 
-export const config = { matcher: ["/app/:path*", "/sign-in"] };
+export const config = { matcher: ["/app/:path*", "/sign-in", "/sign-up"] };

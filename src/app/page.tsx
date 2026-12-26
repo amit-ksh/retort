@@ -9,7 +9,6 @@ import { Art, Scene } from "@/components/brand/scene";
 import { Button } from "@/components/ui/button";
 import { SIGN_IN } from "@/lib/auth";
 import { pageMeta, STRUCTURED } from "@/lib/seo";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta("/", {});
 
@@ -30,19 +29,19 @@ export default function Home() {
           <div className="absolute inset-x-0 top-0 -z-10 h-3/5 bg-linear-to-b from-deep via-deep/80 to-transparent sm:hidden" />
           <header className="flex items-center justify-between p-5 sm:px-10 sm:py-8">
             <Link href="/" className="outline-offset-4">
-              <Logo motion="play" />
+              <Logo motion="play" className="max-sm:w-[133px]!" />
             </Link>
             <nav aria-label="Main" className="flex items-center gap-2">
               <a href="#one-trace" className="pix hidden h-12 items-center bg-deep px-4 [--p:3px] font-medium hover:bg-deep-2 sm:flex">
                 How it works
               </a>
               {SIGN_IN && (
-                <a href="/sign-in" className="pix flex h-12 items-center bg-deep px-4 font-medium [--p:3px] hover:bg-deep-2">
+                <a href="/sign-in" className="pix flex h-12 items-center bg-deep px-3 font-medium whitespace-nowrap [--p:3px] hover:bg-deep-2 sm:px-4">
                   Sign in
                 </a>
               )}
-              <Button asChild className={cn(onArt, SIGN_IN && "max-sm:hidden")}>
-                <Link href="/app">Open sample</Link>
+              <Button asChild className={`max-sm:px-4 ${onArt}`}>
+                {SIGN_IN ? <a href="/sign-up">Sign up</a> : <Link href="/app">Open sample</Link>}
               </Button>
             </nav>
           </header>
@@ -54,7 +53,7 @@ export default function Home() {
               Your team already fixes the cloud’s mistakes. Retort turns those fixes into lessons for a small model of
               your own.
             </p>
-            <Button asChild size="lg" className={`mt-8 ${onArt}`}>
+            <Button asChild size="lg" className={`mt-8 max-sm:px-5 ${onArt}`}>
               <Link href="/app">
                 Explore the sample workspace <ArrowRight aria-hidden />
               </Link>

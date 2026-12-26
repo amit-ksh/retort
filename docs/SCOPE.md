@@ -31,7 +31,7 @@ A team in a regulated business (insurance, banking, health) that:
 - Immutable datasets with SHA-256 fingerprints, exported as SFT or DPO JSONL
 - Planned runs, gates enforced on the server, promote and retire
 - Append-only audit log (only the public sample is ever cleared, by its nightly reset), three roles, and tenant isolation covered by tests
-- Sign-in with WorkOS: a new person names a workspace and becomes its admin. Used with a live WorkOS staging account
+- Sign-up and sign-in with WorkOS, on the static site too: a new person names a workspace and becomes its admin. Used with a live WorkOS staging account
 - Source check: a model's answers cannot train anything until an admin clears it
 - Training from the Runs page, on any machine that runs `trainer/`. The first real run took Qwen3-0.6B from 29 to 90 right out of 100 held-back bank questions, on a laptop processor
 - Phone calls as traces: AssemblyAI writes a recording down without names, addresses or numbers, then both copies are deleted. Tried with one made-up call
@@ -75,7 +75,6 @@ Hedra does describe sovereign deployment, through its sales team.
 
 ## Order of work
 
-1. Sign-in on the live site, which is static and shows the sample workspace only
-2. A funded Hedra account: compare with a large model, then host one and send requests through the gateway
-3. Retraining on new corrections, and rollback
-4. Shadow traffic
+1. A funded Hedra account: compare with a large model, then host one and send requests through the gateway
+2. Retraining on new corrections, and rollback
+3. Shadow traffic

@@ -19,6 +19,7 @@ import {
 } from "./lib/contracts";
 import { sha256, verifyHmac } from "./lib/crypto";
 import { reason } from "./lib/partners";
+import { callback, refresh, signIn, signOut, signUp } from "./session";
 
 const http = httpRouter();
 const MAX_BYTES = 128 * 1024;
@@ -259,6 +260,12 @@ http.route({
     return json(202, { matched });
   }),
 });
+
+http.route({ path: "/sign-in", method: "GET", handler: signIn });
+http.route({ path: "/sign-up", method: "GET", handler: signUp });
+http.route({ path: "/callback", method: "GET", handler: callback });
+http.route({ path: "/session", method: "POST", handler: refresh });
+http.route({ path: "/session/end", method: "POST", handler: signOut });
 
 // The website. Next.js writes the page /app/runs as /app/runs.html, which the
 // component's own route does not look for. The exact routes above win over this.

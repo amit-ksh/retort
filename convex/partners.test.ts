@@ -125,6 +125,25 @@ describe("who may spend", () => {
     expect(await t.query(api.workspace.partners, {})).toMatchObject({ checks: "ready" });
   });
 
+  test("signed-up workspaces share one daily total, so more accounts do not spend more", async () => {
+    vi.stubEnv("ASSEMBLYAI_API_KEY", "x");
+    const t = convexTest(schema, modules);
+    rateLimiter.register(t);
+    const { spend } = await import("./lib/partners");
+    const spent: string[] = [];
+    for (let n = 0; n < 7; n++) {
+      const workspace = await t.run(async (ctx) =>
+        (await ctx.db.get(await ctx.db.insert("workspaces", { slug: `w${n}`, name: "W", isSample: false })))!,
+      );
+      for (let use = 0; use < 41; use++) {
+        spent.push(await t.run((ctx) => spend(ctx as never, workspace, "calls").then(() => "ok", (e: Error) => e.message)));
+      }
+    }
+    expect(spent.filter((s) => s === "ok")).toHaveLength(200);
+    expect(spent[40]).toContain("This workspace has used today's allowance");
+    expect(spent.at(-2)).toContain("Retort has reached today's limit");
+  });
+
   test("the sample has a daily allowance", async () => {
     const { t } = await setup();
     await t.mutation(internal.seed.run, {});

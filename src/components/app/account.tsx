@@ -2,7 +2,7 @@
 
 import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import { useAction, useConvexAuth, useQuery } from "convex/react";
-import { LogIn, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/brand/icon";
 import { Button } from "@/components/ui/button";
@@ -36,9 +36,14 @@ export function Gate({ children }: { children: ReactNode }) {
     return (
       <Door title="Sign in to your workspace">
         <p>If someone invited you, you will land in their workspace. If not, you can start your own.</p>
-        <Button asChild size="lg" className="mt-7">
-          <a href="/sign-in">Sign in</a>
-        </Button>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <Button asChild size="lg">
+            <a href="/sign-in">Sign in</a>
+          </Button>
+          <Button asChild size="lg" variant="outline">
+            <a href="/sign-up">Sign up</a>
+          </Button>
+        </div>
       </Door>
     );
   }
@@ -143,20 +148,40 @@ function Wait() {
   );
 }
 
-const square = "pix grid size-10 place-items-center text-white [--p:2px] hover:bg-white/15";
-
-function Toggle({ className }: { className?: string }) {
+function Leave() {
   const { user, signOut } = useAuth();
-  return user ? (
-    <button type="button" onClick={() => signOut()} aria-label="Sign out" title="Sign out" className={cn(square, className)}>
-      <LogOut className="size-[18px]" aria-hidden />
-    </button>
-  ) : (
-    <a href="/sign-in" aria-label="Sign in" title="Sign in" className={cn(square, className)}>
-      <LogIn className="size-[18px]" aria-hidden />
-    </a>
+  return (
+    user && (
+      <button
+        type="button"
+        onClick={() => signOut()}
+        aria-label="Sign out"
+        title="Sign out"
+        className="pix grid size-10 place-items-center text-white [--p:2px] hover:bg-white/15"
+      >
+        <LogOut className="size-[18px]" aria-hidden />
+      </button>
+    )
   );
 }
 
-/** Sign in or out. Renders nothing while sign-in is not set up. */
-export const AccountButton = SIGN_IN ? Toggle : () => null;
+function Join({ className }: { className?: string }) {
+  const { user } = useAuth();
+  if (user) return null;
+  return (
+    <div className={cn("flex items-center gap-1", className)}>
+      <Button asChild size="sm" variant="ghost" className="px-2.5 text-white hover:bg-white/15 hover:text-white">
+        <a href="/sign-in">Sign in</a>
+      </Button>
+      <Button asChild size="sm" className="bg-white px-3 text-deep shadow-none hover:bg-[#ffebcf]">
+        <a href="/sign-up">Sign up</a>
+      </Button>
+    </div>
+  );
+}
+
+// Neither shows anything while sign-in is not set up.
+/** Signs out. Only for people who are signed in. */
+export const LeaveButton = SIGN_IN ? Leave : () => null;
+/** Sign in or sign up. Only for visitors to the sample. */
+export const JoinButtons = SIGN_IN ? Join : () => null;

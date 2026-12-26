@@ -12,8 +12,8 @@ const app = defineApp({
     SAMPLE_ALLOWS: v.optional(v.string()),
     ASSEMBLYAI_API_KEY: v.optional(v.string()),
     DAYTONA_API_KEY: v.optional(v.string()),
-    // Encrypts the Hedra keys that customers add. Made by scripts/keys.mjs. If it
-    // changes, every stored key has to be added again.
+    // Encrypts the Hedra keys that customers add, and session cookies. Made by
+    // scripts/keys.mjs. If it changes, every stored key has to be added again.
     KEY_SECRET: v.optional(v.string()),
     SENTRY_CLIENT_SECRET: v.optional(v.string()),
     SENTRY_WORKSPACE_SLUG: v.optional(v.string()),
